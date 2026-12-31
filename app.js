@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id), T = THREE, TAU = Math.PI * 2, D = Math.PI / 180;
 const FIRE = '#ff7a59', EARTH = '#d8b46a', AIR = '#9be0e4', WATER = '#6fa3ff', EL = [FIRE, EARTH, AIR, WATER];
-const SIGNS = ['白羊', '金牛', '双子', '巨蟹', '狮子', '处女', '天秤', '天蝎', '射手', '摩羯', '水瓶', '双鱼'].map(n => [n]);
+const SIGNS = ['白羊', '金牛', '双子', '巨蟹', '狮子', '处女', '天秤', '天蝎', '射手', '摩羯', '水瓶', '双鱼'].map((n, i) => { const g = String.fromCodePoint(0x2648 + i) + '\uFE0E'; return [n, `${g} ${n}`, g]; }); // [中文, 符号加中文, 符号]；FE0E 让符号按文字显示，不变成彩色表情
 const HOUSES = Array.from({ length: 12 }, (_, i) => i + 1), NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
 // 由内到外：传统的快慢顺序；m = 小行星/凯龙
 const PL = [['Moon', '月亮', '#e9e6da'], ['Mercury', '水星', '#b9c7c9'], ['Venus', '金星', '#f4c9a8'], ['Sun', '太阳', '#ffd257'], ['Mars', '火星', '#f0573a'], ['Vesta', '灶神星', '#d99a8b', 1], ['Juno', '婚神星', '#d3a3c4', 1], ['Ceres', '谷神星', '#c5cf92', 1], ['Pallas', '智神星', '#a8bfe0', 1], ['Jupiter', '木星', '#e3a873'], ['Saturn', '土星', '#d9c48c'], ['Chiron', '凯龙星', '#b48f7a', 1], ['Uranus', '天王星', '#8fe3dc'], ['Neptune', '海王星', '#5f8bff'], ['Pluto', '冥王星', '#b98a9b']].map(([id, name, color, m]) => ({ id, name, color, m: !!m, u: .1, k: m ? 0 : 1, L: 0, h: 0, v: 0 }));
@@ -87,7 +87,7 @@ const DOT = (() => { const c = document.createElement('canvas'); c.width = c.hei
 const UP = new T.Vector3(0, 1, 0), BGC = new T.Color('#0e333c'), HOT = new T.Color(FIRE), PALE = new T.Color('#f3ecdc'), TC = new T.Color();
 
 const lab = (cls, text, color) => { const e = document.createElement('span'); e.className = cls; e.textContent = text; if (color) e.style.color = color; labels.append(e); return e; };
-const LS = SIGNS.map((s, i) => lab('s', s[0], EL[i % 4])), LH = HOUSES.map((_, i) => lab('h', i + 1 + '宫')), LP = PL.map(p => lab('p', p.name, p.color)), LX = [lab('x', '上升'), lab('x', '中天'), lab('x', '地球'), lab('x', '')], LD = ['东', '西', '北', '南'].map(t => lab('x', t));
+const LS = SIGNS.map((s, i) => lab('s', s[0], EL[i % 4])), LN = SIGNS.map((s, i) => lab('n', s[0], EL[i % 4])), LH = HOUSES.map((_, i) => lab('h', i + 1 + '宫')), LP = PL.map(p => lab('p', p.name, p.color)), LX = [lab('x', '上升'), lab('x', '中天'), lab('x', '地球'), lab('x', '')], LD = ['东', '西', '北', '南'].map(t => lab('x', t));
 let VW = 1, VH = 1;
 function label(e, v, op, dx = 0, dy = 0) {
   V.copy(v).project(cam);
@@ -98,7 +98,7 @@ function label(e, v, op, dx = 0, dy = 0) {
 }
 
 /* ---------- 相机 ---------- */
-const VIEW = { disc: [0, 1.08, 35], torus: [.35, .72, 34], sky: [0, 0, 0] }, SK = { z: 1, x: 0, y: 0, hit: [] };
+const VIEW = { disc: [0, 1.12, 38], torus: [.35, .72, 34], sky: [0, 0, 0] }, SK = { z: 1, x: 0, y: 0, hit: [] };
 let C = { yaw: 0, pitch: 1, dist: 31 }, G = null;
 // 三维视图里把所选行星转到侧前方，这样宫位小圈能看成一个圆
 const face = v => { if (v === 'disc') return Math.round(C.yaw / TAU) * TAU; const y = (cur().L + 148) * D; return y + Math.round((C.yaw - y) / TAU) * TAU; };
@@ -158,11 +158,11 @@ function panel(force) {
   const date = new Date(NOW), vis = PL.filter(shown), p = cur(); O = look(date); const w = O[p.id]; if (!w) return;
   $('sum').innerHTML = `<b>${toLocal(S.t).replace('T', ' ')}</b><span>${esc(S.place.n)}，${zone()}</span>`;
   const s = Math.floor(p.L / 30), h = Math.floor(p.h / 30);
-  $('pick').innerHTML = `<h2>${p.name}${p.rx ? '<mark>逆行</mark>' : ''}</h2><dl><dt>星盘位置</dt><dd>${SIGNS[s][0]} ${deg(p.L)}，第${NUM[h]}宫</dd><dt>真实星座</dt><dd>${esc(w.con)}${w.con.endsWith('座') ? '' : '座'}</dd><dt>天上方位</dt><dd>${w.alt < 0 ? '地平线下' : DIR[Math.round(w.az / 45) % 8] + '方天空'}，高度 ${sgn(w.alt)}°，方位 ${w.az.toFixed(1)}°</dd><dt>视运动</dt><dd>每天 ${sgn(p.v, 2)}°</dd><dt>离地球</dt><dd>${p.id === 'Moon' ? Math.round(w.r * 149597870.7).toLocaleString('zh-CN') + ' 公里' : w.r.toFixed(3) + ' 天文单位'}</dd><dt>环面坐标</dt><dd>φ ${p.L.toFixed(1)}°，θ ${p.h.toFixed(1)}°，第 ${vis.indexOf(p) + 1} 层</dd></dl>`;
+  $('pick').innerHTML = `<h2>${p.name}${p.rx ? '<mark>逆行</mark>' : ''}</h2><dl><dt>星盘位置</dt><dd>${SIGNS[s][1]} ${deg(p.L)}，第${NUM[h]}宫</dd><dt>真实星座</dt><dd>${esc(w.con)}${w.con.endsWith('座') ? '' : '座'}</dd><dt>天上方位</dt><dd>${w.alt < 0 ? '地平线下' : DIR[Math.round(w.az / 45) % 8] + '方天空'}，高度 ${sgn(w.alt)}°，方位 ${w.az.toFixed(1)}°</dd><dt>视运动</dt><dd>每天 ${sgn(p.v, 2)}°</dd><dt>离地球</dt><dd>${p.id === 'Moon' ? Math.round(w.r * 149597870.7).toLocaleString('zh-CN') + ' 公里' : w.r.toFixed(3) + ' 天文单位'}</dd><dt>环面坐标</dt><dd>φ ${p.L.toFixed(1)}°，θ ${p.h.toFixed(1)}°，第 ${vis.indexOf(p) + 1} 层</dd></dl>`;
   const k = Math.floor(NOW / 6e5) + JSON.stringify(S.place); if (k !== dayKey && (!S.play || force)) { dayKey = k; dayFacts = facts(date, O); }
   $('facts').innerHTML = dayFacts.map(f => `<div><span>${f[0]}</span><b>${f[1]}</b><span>${f[2]}</span></div>`).join('');
-  $('axes').textContent = `上升点 ${SIGNS[Math.floor(H.asc / 30)][0]} ${deg(H.asc)}，中天 ${SIGNS[Math.floor(H.mc / 30)][0]} ${deg(H.mc)}${H.used !== S.sys ? '。这个纬度已自动改用等宫制' : ''}`;
-  if (!document.activeElement?.closest?.('#rows') || force) $('rows').innerHTML = vis.map(q => { const x = O[q.id]; return x ? `<tr data-p="${q.id}"${q === p ? ' class="on"' : ''}><th><button data-p="${q.id}"><i style="background:${q.color}"></i>${q.name}</button></th><td>${SIGNS[Math.floor(q.L / 30)][0]} ${deg(q.L)}</td><td>${Math.floor(q.h / 30) + 1}</td><td${q.rx ? ' class="rx"' : ''}>${sgn(q.v, 2)}°</td><td>${sgn(x.b)}°</td><td>${sgn(x.alt)}°</td><td>${x.az.toFixed(1)}°</td><td>${esc(x.con)}</td></tr>` : ''; }).join('');
+  $('axes').textContent = `上升点 ${SIGNS[Math.floor(H.asc / 30)][1]} ${deg(H.asc)}，中天 ${SIGNS[Math.floor(H.mc / 30)][1]} ${deg(H.mc)}${H.used !== S.sys ? '。这个纬度已自动改用等宫制' : ''}`;
+  if (!document.activeElement?.closest?.('#rows') || force) $('rows').innerHTML = vis.map(q => { const x = O[q.id]; return x ? `<tr data-p="${q.id}"${q === p ? ' class="on"' : ''}><th><button data-p="${q.id}"><i style="background:${q.color}"></i>${q.name}</button></th><td>${SIGNS[Math.floor(q.L / 30)][1]} ${deg(q.L)}</td><td>${Math.floor(q.h / 30) + 1}</td><td${q.rx ? ' class="rx"' : ''}>${sgn(q.v, 2)}°</td><td>${sgn(x.b)}°</td><td>${sgn(x.alt)}°</td><td>${x.az.toFixed(1)}°</td><td>${esc(x.con)}</td></tr>` : ''; }).join('');
   $('asps').innerHTML = AS.map(x => `<li${x.a === p || x.b === p ? ' class="on"' : ''}><i style="background:${x.k[3]}"></i><span>${x.a.name}与${x.b.name}</span><b>${x.k[2]} ${x.k[0]}°</b><em>差 ${x.o.toFixed(1)}°，${x.near ? '趋近' : '远离'}</em></li>`).join('') || '<li>此刻没有落在容许度内的夹角</li>';
   order(vis); myth(); motion();
 }
@@ -170,11 +170,11 @@ function panel(force) {
 /* ---------- 主次：只讲结构，不作解读 ---------- */
 const RULE = { modern: ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Pluto', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'], classic: ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'] };
 const get = id => PL.find(p => p.id === id), so = p => Math.floor(p.L / 30), ho = p => Math.floor(p.h / 30), ruler = s => get(RULE[S.rule][s]);
-const tag = p => `<button class="pl" data-p="${p.id}"><i style="background:${p.color}"></i>${p.name}</button>`, at2 = p => `${SIGNS[so(p)][0]} ${deg(p.L)}，第${NUM[ho(p)]}宫${p.rx ? '，逆行' : ''}`;
+const tag = p => `<button class="pl" data-p="${p.id}"><i style="background:${p.color}"></i>${p.name}</button>`, at2 = p => `${SIGNS[so(p)][1]} ${deg(p.L)}，第${NUM[ho(p)]}宫${p.rx ? '，逆行' : ''}`;
 let ordKey = '';
 function order(vis) {
   const sun = get('Sun'), moon = get('Moon'), as = Math.floor(H.asc / 30), lord = ruler(as), key = [S.rule, S.sys, S.ast, Math.floor(NOW / 6e4), JSON.stringify(S.place)].join(); if (key === ordKey) return; ordKey = key;
-  const row = (a, b) => `<div class="ln"><span>${a}</span><b>${b}</b></div>`, rul = (n, p) => { const q = p === sun ? ruler(so(sun)) : ruler(so(moon)); return row(`${n}在${SIGNS[so(p)][0]}，守护星是`, `${tag(q)} ${q === p ? '就在自己守护的星座' : at2(q)}`); };
+  const row = (a, b) => `<div class="ln"><span>${a}</span><b>${b}</b></div>`, rul = (n, p) => { const q = p === sun ? ruler(so(sun)) : ruler(so(moon)); return row(`${n}在${SIGNS[so(p)][1]}，守护星是`, `${tag(q)} ${q === p ? '就在自己守护的星座' : at2(q)}`); };
   // 靠近四轴
   const ax = [['上升', H.asc], ['下降', H.asc + 180], ['中天', H.mc], ['天底', H.mc + 180]], near = []; for (const p of vis) for (const [n, L] of ax) { const g = gap(p.L, L); if (g <= 8) near.push([g, p, n]); } near.sort((a, b) => a[0] - b[0]);
   const main = vis.filter(p => !p.m), group = (f, name) => { const m = {}; main.forEach(p => (m[f(p)] ||= []).push(p)); return Object.entries(m).filter(x => x[1].length > 2).map(([k, v]) => row(`${name(+k)}聚集 ${v.length} 颗`, v.map(tag).join(' '))).join(''); };
@@ -182,18 +182,18 @@ function order(vis) {
   const chain = p => { const c = [p]; for (;;) { const n = ruler(so(c.at(-1))); if (n === c.at(-1)) return [c, `停在${n.name}，它在自己守护的星座`]; if (c.includes(n)) { const l = c.slice(c.indexOf(n)); return [c, l.length === 2 ? `${l[0].name}与${l[1].name}互相守护（互容）` : `${l.map(x => x.name).join('、')}形成循环`]; } c.push(n); } };
   const [c, end] = chain(sun), key3 = [sun, moon, lord], tight = AS.filter(x => key3.includes(x.a) || key3.includes(x.b)).slice(0, 4);
   $('steps').innerHTML = [
-    ['先看三个基点', '太阳约一个月换一个星座，月亮约两天半，上升点平均约两小时。变得越快，越能区分同一天的不同时刻。', row(tag(sun), at2(sun)) + row(tag(moon), at2(moon)) + row('上升点', `${SIGNS[as][0]} ${deg(H.asc)}`)],
-    ['再看它们的守护星', '每个星座对应一颗守护星。顺着它找到落在哪一宫，基点就和星盘的另一处连上了。上升星座的守护星又叫命主星。', row(`上升在${SIGNS[as][0]}，命主星是`, `${tag(lord)} ${at2(lord)}`) + rul('太阳', sun) + rul('月亮', moon)],
+    ['先看三个基点', '太阳约一个月换一个星座，月亮约两天半，上升点平均约两小时。变得越快，越能区分同一天的不同时刻。', row(tag(sun), at2(sun)) + row(tag(moon), at2(moon)) + row('上升点', `${SIGNS[as][1]} ${deg(H.asc)}`)],
+    ['再看它们的守护星', '每个星座对应一颗守护星。顺着它找到落在哪一宫，基点就和星盘的另一处连上了。上升星座的守护星又叫命主星。', row(`上升在${SIGNS[as][1]}，命主星是`, `${tag(lord)} ${at2(lord)}`) + rul('太阳', sun) + rul('月亮', moon)],
     ['找出位置突出的行星', '距离上升、下降、中天、天底四个轴点 8° 以内，或三颗以上聚在同一星座、同一宫。', (near.map(([g, p, n]) => row(`靠近${n}`, `${tag(p)} 差 ${g.toFixed(1)}°`)).join('') + group(so, k => SIGNS[k][0] + '座') + group(ho, k => `第${NUM[k]}宫`)) || row('这一刻', '没有特别突出的位置')],
     ['看与主线相连的夹角', '只取涉及太阳、月亮和命主星的，误差越小越靠前。', tight.map(x => row(`${x.k[2]} ${x.k[0]}°，差 ${x.o.toFixed(1)}°`, `${tag(x.a)} ${tag(x.b)}`)).join('') || row('这一刻', '主线行星没有落在容许度内的夹角')],
-    ['顺着守护链走到底', '从太阳出发，一颗接一颗找守护星，看最后停在哪里。', `<div class="ch">${c.map(p => `${tag(p)}<span>在${SIGNS[so(p)][0]}</span>`).join('<em>→</em>')}</div>${row('终点', end)}`],
+    ['顺着守护链走到底', '从太阳出发，一颗接一颗找守护星，看最后停在哪里。', `<div class="ch">${c.map(p => `${tag(p)}<span>在${SIGNS[so(p)][1]}</span>`).join('<em>→</em>')}</div>${row('终点', end)}`],
     ['最后看慢行星', '天王星约 7 年、海王星约 14 年、冥王星 12 到 31 年才换一个星座。同一代人星座相同，差别主要在宫位。', ['Uranus', 'Neptune', 'Pluto'].map(i => row(tag(get(i)), at2(get(i)))).join('')]
   ].map(([t, w, b], i) => `<li><h3>${t}</h3><p>${w}</p>${b}</li>`).join('');
 }
 let mySign = null, myKey = '';
 function myth() { const p = cur(), s = mySign ?? so(p), key = p.id + s + mySign; if (key === myKey) return; myKey = key; const a = MYTH.planet[p.id], b = MYTH.sign[s];
-  $('mp').innerHTML = `<span>${p.name}</span><h3>${a[0]}</h3><p>${a[1]}</p>`; $('ms').innerHTML = `<span>${SIGNS[s][0]}座${mySign === null ? `，${p.name}此刻所在` : ''}</span><h3>${b[0]}</h3><p>${b[1]}</p>`;
-  $('mps').innerHTML = PL.map(q => shown(q) ? `<button data-p="${q.id}" aria-pressed="${q === p}">${q.name}</button>` : '').join(''); $('mss').innerHTML = SIGNS.map((x, i) => `<button data-s="${i}" aria-pressed="${i === s}">${x[0]}</button>`).join(''); }
+  $('mp').innerHTML = `<span>${p.name}</span><h3>${a[0]}</h3><p>${a[1]}</p>`; $('ms').innerHTML = `<span>${SIGNS[s][1]}座${mySign === null ? `，${p.name}此刻所在` : ''}</span><h3>${b[0]}</h3><p>${b[1]}</p>`;
+  $('mps').innerHTML = PL.map(q => shown(q) ? `<button data-p="${q.id}" aria-pressed="${q === p}">${q.name}</button>` : '').join(''); $('mss').innerHTML = SIGNS.map((x, i) => `<button data-s="${i}" aria-pressed="${i === s}">${x[1]}</button>`).join(''); }
 
 /* ---------- 前后一年的运动：顺行、逆行 ---------- */
 const HALF = 366, STEP = 3, MN = HALF * 2 / STEP; let SR = { t: 0, d: {}, key: '' }, job = 0;
@@ -247,7 +247,7 @@ function drawSky() {
   // 黄道：按占星的十二星座分色
   for (let s = 0; s < 12; s++) { const seg = Array.from({ length: 11 }, (_, i) => mul(E, unit(s * 30 + i * 3, 0))); if (!seg.some(v => v[2] * sg > -.2)) continue; path(seg); x.strokeStyle = EL[s % 4]; x.globalAlpha = .55; x.lineWidth = 9; x.stroke(); x.globalAlpha = 1; const p = pr(mul(E, unit(s * 30, 0))); x.fillStyle = '#f3ecdc'; x.beginPath(); x.arc(p[0], p[1], 3, 0, TAU); x.fill(); }
   if (STARS) for (const c of STARS.c) { const p = pr(mul(M, c.v)); if (p[2] < .06) continue; if (c.z >= 0) say(3, c.n, p[0], p[1], EL[c.z % 4], 14, 1); else if (c.r < (SK.z > 1.8 ? 4 : small ? 0 : 2)) say(6, c.n, p[0], p[1], 'rgba(169,192,192,.85)', 13); }
-  font(13, 1); for (let s = 0; s < 12; s++) { const v = mul(E, unit(s * 30 + 15, 0)), p = pr(v); if (p[2] > .03) { x.fillStyle = EL[s % 4]; const w = 34; x.beginPath(); x.roundRect(p[0] - w / 2, p[1] - 10, w, 20, 6); box.push([p[0] - w / 2, p[1] - 10, p[0] + w / 2, p[1] + 10]); x.fill(); x.fillStyle = '#071e24'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(SIGNS[s][0], p[0], p[1] + 1); } }
+  font(13, 1); for (let s = 0; s < 12; s++) { const v = mul(E, unit(s * 30 + 15, 0)), p = pr(v); if (p[2] > .03) { x.fillStyle = EL[s % 4]; const gl = small && SK.z < 1.5, w = gl ? 28 : 56; x.beginPath(); x.roundRect(p[0] - w / 2, p[1] - 10, w, 20, 6); box.push([p[0] - w / 2, p[1] - 10, p[0] + w / 2, p[1] + 10]); x.fill(); x.fillStyle = '#071e24'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(SIGNS[s][gl ? 2 : 1], p[0], p[1] + 1); } }
   x.restore(); x.strokeStyle = '#f3ecdc'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, Q, 0, TAU); x.stroke();
   font(15, 1); for (const [n, a, b] of [['北', 0, -1], ['南', 0, 1], ['东', -sg, 0], ['西', sg, 0]]) text(n, cx + a * (Q + 13), cy + b * (Q + 13), '#f3ecdc');
   for (const [n, L] of [['上升', H.asc], ['下降', H.asc + 180], ['中天', H.mc]]) { const v = mul(E, unit(L, 0)), p = pr(v); if (p[2] < -.02) continue; x.fillStyle = FIRE; x.beginPath(); x.arc(p[0], p[1], 5, 0, TAU); x.fill(); say(2, n, p[0], p[1], FIRE, 14, 1, 1); }
@@ -289,7 +289,7 @@ function draw(k, dt) {
   const P = (L, r, out = v) => { const a = (L + turn) * D; if (r > 8) r *= RS; return out.set(r * Math.cos(a), 0, -r * Math.sin(a)).applyQuaternion(QT); };
   houseSec.forEach((m, i) => { m.visible = dH > .02; if (!m.visible) return; m.material.color.set(i === hs ? FIRE : '#f3ecdc'); m.material.opacity = dH * (i === hs ? .85 : i % 2 ? .1 : .2); const w = Sky.mod(H.cusps[(i + 1) % 12] - H.cusps[i]); for (let k = 0; k <= HN; k++) { const L = H.cusps[i] + w * k / HN; put(m, k * 2, P(L, 8.45)); put(m, k * 2 + 1, P(L, 9.4)); } done(m); });
   H.cusps.forEach((L, i) => { put(cuspLines, i * 2, P(L, 1.2)); put(cuspLines, i * 2 + 1, P(L, 9.4)); }); done(cuspLines); cuspLines.material.opacity = .3 * dH;
-  put(axis, 0, P(H.asc, 1.2)); put(axis, 1, P(H.asc, 11.4)); put(axis, 2, P(H.mc, 1.2)); put(axis, 3, P(H.mc, dH > .3 ? 11.4 : 1.2)); done(axis); axis.material.opacity = d * (1 - cl(open * 4));
+  put(axis, 0, P(H.asc, 1.2)); put(axis, 1, P(H.asc, 12.3)); put(axis, 2, P(H.mc, 1.2)); put(axis, 3, P(H.mc, dH > .3 ? 12.3 : 1.2)); done(axis); axis.material.opacity = d * (1 - cl(open * 4));
   const eo = 1 - cl(open * 2); earth.material.opacity = eo; earth.visible = eo > .03;
   // 短杆与剪口：从上升点开始，每 15° 一根
   const ro = tour ? cl(open * 3) * (tour.i > 5 ? .3 : 1) : .7 * Math.sin(Math.PI * M); rungs.visible = seam.visible = ro > .02;
@@ -311,11 +311,12 @@ function draw(k, dt) {
   if (R) R.render(scene, cam);
   // 文字
   const w2 = tour ? tour.i < 6 : M < .15, a3 = tour ? (w2 ? d : o3) : w2 ? d : o3, onc = w2 && d > .5;
-  LS.forEach((e, i) => { const o = i === sg; e.classList.toggle('on', o); e.style.color = onc && o ? '#071e24' : EL[i % 4]; e.style.textShadow = onc && o ? 'none' : ''; label(e, w2 ? P(i * 30 + 15, 10.25) : at(i * 30 + 15, 0, 1.36, v), a3); });
+  LS.forEach((e, i) => { const o = i === sg, tx = w2 ? SIGNS[i][2] : SIGNS[i][1]; if (e.textContent !== tx) e.textContent = tx; e.classList.toggle('on', o); e.classList.toggle('g', w2); e.style.color = onc && o ? '#071e24' : EL[i % 4]; e.style.textShadow = onc && o ? 'none' : ''; label(e, w2 ? P(i * 30 + 15, 10.25) : at(i * 30 + 15, 0, 1.36, v), a3);
+    LN[i].classList.toggle('on', o); label(LN[i], P(i * 30 + 15, 11.95), w2 ? a3 : 0); });
   const tip = tour && open > .1 && tour.i < 6, hr = !tip && dH > .02;
   LH.forEach((e, i) => { const o = i === hs, mid = H.cusps[i] + Sky.mod(H.cusps[(i + 1) % 12] - H.cusps[i]) / 2; e.classList.toggle('on', o); e.textContent = hr && !o ? i + 1 : i + 1 + '宫'; e.style.color = hr && o ? '#071e24' : ''; e.style.textShadow = hr && o ? 'none' : ''; label(e, hr ? P(mid, 8.92) : tip ? at(mid, i * 30 + 15, 1.18, v) : at(p.L, i * 30 + 15, 1.2, v), hr ? dH : tip ? cl(open * 2) : o3); });
   LP.forEach((e, i) => { const q = PL[i]; e.classList.toggle('on', q === p); const nm = q.name + (q.rx ? ' 逆' : ''); if (e.textContent !== nm) e.textContent = nm; label(e, q.mesh.position, q.k, q === p ? 16 : 11); });
-  const cut = tour && open > .1; LX[0].textContent = cut ? '上升点（剪口）' : '上升'; label(LX[0], cut ? at(start, 0, 1.3, v) : P(H.asc, 12), cut ? (tour.i < 6 ? 1 : 0) : d); label(LX[1], P(H.mc, 12), dH); label(LX[2], v.set(0, 0, 0), earth.visible ? eo : 0, 0, 18);
+  const cut = tour && open > .1; LX[0].textContent = cut ? '上升点（剪口）' : '上升'; label(LX[0], cut ? at(start, 0, 1.3, v) : P(H.asc, 13.2), cut ? (tour.i < 6 ? 1 : 0) : d); label(LX[1], P(H.mc, 14.4), dH); label(LX[2], v.set(0, 0, 0), earth.visible ? eo : 0, 0, 18);
   if (arc.visible) LX[3].textContent = `${Math.round(p.h * twist)}°`; label(LX[3], at(p.L, p.h / 2, 1, v), arc.visible ? 1 : 0);
   [[-14, 0], [14, 0], [0, 14], [0, -14]].forEach(([x, z], i) => label(LD[i], v.set(x, 0, z), F.star));
 }
@@ -324,8 +325,8 @@ function draw(k, dt) {
 const STEPS = [
   { t: '抬头看', x: '圆盘是地平线，你站在正中间。行星不是到处乱跑，它们都挤在天上的同一条路附近。', flat: 0, m: 0, f: { star: 1 }, c: [.25, .3, 43] },
   { t: '这条路叫黄道', x: '把它平均分成十二段，就是十二星座。它从东边地平线升起的那一点，叫上升点。', flat: 0, m: 0, f: { star: 1, sign: 1 }, c: [.25, .3, 43] },
-  { t: '把黄道放平', x: '斜着的黄道放平，行星再按顺序一层层排开，就成了星盘。圈的远近只是分层，不是真实距离。', flat: 1, m: 0, f: { sign: 1 }, c: [0, 1.08, 36] },
-  { t: '从上升点分出十二宫', x: '以上升点为起点，再分十二份，就是十二宫。每颗行星现在有两个身份：在哪个星座，在哪一宫。', flat: 1, m: 0, f: { sign: 1, house: 1 }, c: [0, 1.08, 36] },
+  { t: '把黄道放平', x: '斜着的黄道放平，行星再按顺序一层层排开，就成了星盘。圈的远近只是分层，不是真实距离。', flat: 1, m: 0, f: { sign: 1 }, c: [0, 1.12, 39] },
+  { t: '从上升点分出十二宫', x: '以上升点为起点，再分十二份，就是十二宫。每颗行星现在有两个身份：在哪个星座，在哪一宫。', flat: 1, m: 0, f: { sign: 1, house: 1 }, c: [0, 1.12, 39] },
   { t: '把圆心撑开', x: '圆心撑成一个大圈，原来指向圆心的线，变成立在大圈上的一根根短杆。这时还是平的，信息和星盘完全一样。', flat: 1, m: .4, f: { sign: 1 }, c: [-.35, .8, 38], sl: 1 },
   { t: '短杆各转一个宫位角', x: '从上升点剪开。第一宫开头不转，第四宫转 90°，第七宫转 180°，走完十二宫刚好转 360°，剪口又合上了。', flat: 1, m: 1, f: { sign: 1 }, c: [-.55, .72, 36], sl: 1 },
   { t: '这就是环面里的那条带子', x: '时间在走，上升点在变，带子也跟着转。一天下来，它大约扫过整个环面一次。一张星盘，就是其中一刻的带子。', flat: 1, m: 1, f: { shell: 1 }, c: [-.45, .7, 36], flow: 1 }];
@@ -414,5 +415,9 @@ if (first) openForm();
 fetch('sky.json').then(r => r.json()).then(j => { STARS = { zh: Object.fromEntries(j.filter(x => x[0] === 'c').map(x => [x[7], x[1].replace(/座$/, '')])), s: j.filter(x => x[0] === 's').map(x => ({ v: unit(x[1], x[2]), m: x[3], b: x[4], n: x[5] })), c: j.filter(x => x[0] === 'c').map(x => ({ n: x[1], z: x[2], r: x[3], v: unit(x[4], x[5]), l: x[6].map(l => l.map(p => unit(...p))) })) }; panel(true); }).catch(() => {});
 fetch('asteroids.json').then(r => r.json()).then(t => { Sky.load(t); ready = true; compute(); panel(true); }).catch(() => { $('ast').disabled = true; });
 // 离线可用：只在自己的网站上注册
-if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) {
+  const had = !!navigator.serviceWorker.controller; let once = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || once) return; once = true; const go = () => location.reload(); if (performance.now() < 20000 && !tour) go(); else document.addEventListener('visibilitychange', () => { if (document.hidden) go(); }, { once: true }); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+}
 }
