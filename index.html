@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>那一刻的星空</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="输入日期、时间和地点，看那一刻头顶的真实星空。所有计算都在你的设备上完成。">
+<meta name="theme-color" content="#0b2a31">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="那刻星空"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="referrer" content="no-referrer">
+<style>
+:root{--bg:#0b2a31;--deep:#071e24;--lift:#123b44;--line:#2d5a63;--ink:#f3ecdc;--dim:#a9c0c0;--hot:#ff7a59;--serif:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong",SimSun,serif;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}html{background:var(--bg);scroll-padding-top:calc(76px + var(--t));-webkit-text-size-adjust:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang SC","Noto Sans SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.25;margin:0;text-wrap:balance}p{margin:0}
+button,input,select{font:inherit;color:var(--ink);background:var(--lift);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px}input,select{width:100%;font-size:16px}
+button{cursor:pointer}[hidden]{display:none!important}mark{background:none;color:var(--hot);font:700 15px "PingFang SC","Microsoft YaHei",sans-serif;margin-left:.6em}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}.main{background:var(--hot);border-color:var(--hot);color:#2a0d05;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px 20px;padding:calc(10px + var(--t)) calc(16px + var(--r)) 10px calc(16px + var(--l));background:var(--bg)}
+h1{font-size:22px;white-space:nowrap}#sum{margin-left:auto;display:grid;line-height:1.3;text-align:right;padding:5px 12px;font-variant-numeric:tabular-nums}#sum b{font-size:15px}#sum span{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tabs{display:flex;gap:6px}#tabs button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink);font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;background:var(--deep)}
+#stage{position:relative;height:calc(100svh - 74px);min-height:420px;overflow:hidden;background:radial-gradient(circle at 50% 46%,#12414b,var(--deep) 72%);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#stage canvas{display:block;position:absolute;inset:0;width:100%;height:100%}#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+#labels span{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;line-height:1;text-shadow:0 0 4px var(--deep),0 0 8px var(--deep);will-change:transform}
+#labels .s{font-size:15px;font-weight:700}#labels .s.on{font-size:19px}#labels .h{font-size:13px;color:var(--dim)}#labels .h.on{color:var(--hot);font-weight:700;font-size:16px}#labels .p{font-size:14px;font-weight:700}#labels .p.on{font-size:18px}#labels .x{font-size:13px;font-weight:700}
+#cap{position:absolute;left:16px;right:72px;bottom:12px;font-size:14px;line-height:1.5;pointer-events:none;max-width:44em;text-shadow:0 0 6px var(--deep),0 0 6px var(--deep)}
+#zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:6px}#zoom button{width:44px;padding:0;font-size:20px}#under{position:absolute;left:12px;top:12px}
+aside{background:var(--bg);padding:20px calc(20px + var(--r)) 20px 20px;display:flex;flex-direction:column;gap:20px;overflow:auto;height:calc(100svh - 74px);min-height:420px}
+#pick h2{font-size:28px}#pick dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:10px 0 0;font-size:15px}#pick dt{color:var(--dim)}#pick dd{margin:0;font-variant-numeric:tabular-nums}
+#facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;border-block:1px solid var(--line);padding-block:14px}#facts div{display:grid;line-height:1.4}#facts b{font-size:17px;font-variant-numeric:tabular-nums}#facts span{font-size:13px;color:var(--dim)}
+.flow{display:grid;grid-template-columns:1fr auto;gap:8px}.flow label{grid-column:1/-1;font-size:13px;color:var(--dim)}
+.set{display:grid;gap:2px}.set label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}.set input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--hot)}.set .w{display:grid;gap:4px;font-size:13px;color:var(--dim);margin-bottom:6px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#stage{height:calc(100svh - 196px - var(--b))}aside{height:auto;padding:20px 16px;padding-left:calc(16px + var(--l));min-height:0}
+#tabs{position:fixed;z-index:6;left:0;right:0;bottom:0;gap:0;background:var(--deep);border-top:1px solid var(--line);padding:4px calc(4px + var(--r)) calc(4px + var(--b)) calc(4px + var(--l))}#tabs button{flex:1;border:0;background:none;min-height:48px;padding:0}body{padding-bottom:calc(58px + var(--b))}}
+@media(min-width:861px){#t-data,#t-main{display:none}}@media(max-width:380px){h1{font-size:19px}}
+</style>
+<header id="top"><h1>那一刻的星空</h1><button id="sum" aria-label="修改日期、时间和地点"></button>
+<nav id="tabs" aria-label="视图"><button id="t-sky" data-v="sky">星空</button><button id="t-disc" data-v="disc">星盘</button><button id="t-torus" data-v="torus">环面</button><button id="t-main" data-v="main">主次</button><button id="t-data" data-v="data">数据</button></nav></header>
+<main><div id="stage" role="img" aria-label="可拖动缩放的星空与星盘"><div id="wait">正在计算星空…</div><canvas id="sky" hidden></canvas><div id="labels" aria-hidden="true"></div><button id="under" hidden>看地平线下</button><p id="cap"></p><div id="zoom"><button id="zin" aria-label="放大">＋</button><button id="zout" aria-label="缩小">－</button></div></div>
+<aside><div id="pick"></div><div id="facts"></div>
+<div class="flow"><button id="play" class="main">让时间流动</button><button id="reset">回到那一刻</button><label>流动速度<select id="speed"><option value="0.0416667">每秒 1 小时</option><option value="0.166667">每秒 4 小时</option><option value="1">每秒 1 天</option><option value="30">每秒 30 天（只看每天同一时刻）</option></select></label></div>
+<div class="set"><label class="w">宫位划分<select id="sys"><option value="placidus">普拉西度制</option><option value="equal">等宫制</option><option value="whole">整宫制</option></select></label>
+<label><input id="ast" type="checkbox">显示灶神、婚神、谷神、智神和凯龙</label><label><input id="asp" type="checkbox">画出行星间的特殊夹角</label><label><input id="trail" type="checkbox">画出所选行星的往返轨迹</label><label><input id="fix" type="checkbox">星盘把上升点固定在左边</label><label><input id="grid" type="checkbox">环面画出全部可能的格子</label></div></aside></main>
+<style>
+#order{background:#f3ecdc;color:#0b2a31;padding:clamp(28px,4vw,56px) calc(max(16px,4vw) + var(--r)) clamp(28px,4vw,56px) calc(max(16px,4vw) + var(--l))}#order>*{max-width:1200px;margin-inline:auto}#order h2,#myth h2{font-size:clamp(26px,3.6vw,38px)}#order p{color:#3c5a60;font-size:15px}
+#order select{width:auto;background:#fff;color:#0b2a31;border-color:#9db3b0;color-scheme:light}#order .hd label{display:grid;gap:4px;font-size:13px}
+#steps{list-style:none;padding:0;margin:26px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px 44px;counter-reset:n}#steps li{border-top:3px solid #0b2a31;padding-top:12px}#steps h3{font-size:21px}#steps p{margin:4px 0 10px}
+.ln{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between;align-items:center;border-top:1px solid #d5cdb9;padding:4px 0;font-size:15px;min-height:42px}.ln b{font-variant-numeric:tabular-nums}
+.pl{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;background:#0b2a31;color:#f3ecdc;border:0;border-radius:16px;font-weight:700;font-size:14px}.ch{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:6px 0 10px;font-size:14px}.ch em{font-style:normal;color:#d5492a;font-weight:700}
+#myth{background:var(--deep);padding:clamp(28px,4vw,56px) calc(max(16px,4vw) + var(--r)) clamp(28px,4vw,56px) calc(max(16px,4vw) + var(--l))}#myth>*{max-width:1200px;margin-inline:auto}#myth .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:36px 48px;margin-top:22px}#myth article{min-height:230px}#myth article span{color:var(--hot);font-size:15px;font-weight:700}#myth article h3{font-size:24px;margin:2px 0 8px}#myth article p{max-width:34em;line-height:1.75}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 12px;font-size:14px}.chips [aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink);font-weight:700}
+</style>
+<section id="order"><div class="hd"><div><h2>先看什么，后看什么</h2><p>一套传统的读图顺序，只说明位置和关系，不解释性格，也不推算运势。</p></div><label>守护星体系<select id="rule"><option value="modern">现代（含天王、海王、冥王）</option><option value="classic">传统（七颗星）</option></select></label></div><ol id="steps"></ol></section>
+<section id="myth"><h2>名字背后的神话</h2><div class="g"><div><article id="mp"></article><div class="chips" id="mps"></div></div><div><article id="ms"></article><div class="chips" id="mss"></div></div></div></section>
+<style>
+#more{background:var(--lift);padding:clamp(28px,4vw,52px) calc(max(16px,4vw) + var(--r)) clamp(28px,4vw,52px) calc(max(16px,4vw) + var(--l))}#more>*{max-width:1200px;margin-inline:auto}#more h2{font-size:clamp(24px,3.4vw,34px)}#more h3{font-size:21px;margin-bottom:4px}#more p{color:var(--dim);font-size:15px}
+.hd{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}.scroll{overflow-x:auto;margin-top:16px!important}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}td,thead th{padding:4px 12px;text-align:right}thead th{font-size:13px;color:var(--dim);font-weight:400}tr>:first-child{text-align:left;padding-left:0;position:sticky;left:0;background:var(--lift)}tbody tr>*{border-top:1px solid var(--line)}tbody tr{cursor:pointer}tr.on>*{background:var(--bg)}th button{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0 8px;font-weight:700}i{width:12px;height:12px;border-radius:50%;flex:none}.rx{color:var(--hot);font-weight:700}
+#two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:36px 48px;margin-top:40px!important}
+#asps{list-style:none;margin:14px 0 0;padding:0;max-height:440px;overflow:auto}#asps li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);font-size:15px}#asps li.on{background:var(--bg)}#asps em{grid-column:2/4;font-style:normal;font-size:14px;color:var(--dim)}
+#mark{position:relative;margin-top:14px;--x:.5}#mark::after{content:"";position:absolute;top:0;bottom:0;left:calc(76px + (100% - 76px)*var(--x));border-left:2px solid #ffd257;pointer-events:none}#curve{display:block;width:calc(100% - 76px);height:130px;margin-left:76px;background:var(--bg)}
+#retro button{display:grid;grid-template-columns:76px minmax(0,1fr);width:100%;padding:0;min-height:36px;align-items:center;border:0;background:none;text-align:left;font-size:14px}#retro button[aria-pressed=true] span{color:#ffd257;font-weight:700}#retro u{position:relative;height:14px;background:var(--bg);display:block}#retro s{position:absolute;top:0;bottom:0;background:var(--hot)}#ax{display:flex;justify-content:space-between;margin-left:76px;font-size:13px;color:var(--dim)}
+footer{padding:28px calc(max(16px,4vw) + var(--r)) 36px calc(max(16px,4vw) + var(--l));font-size:14px;color:var(--dim)}footer>*{max-width:1200px;margin:0 auto 10px}footer b{color:var(--ink)}
+</style>
+<section id="more"><div class="hd"><div><h2>全部位置数据</h2><p id="axes"></p></div><button id="copy">复制数据表</button></div>
+<div class="scroll"><table><thead><tr><th>天体</th><th>黄经</th><th>宫</th><th>每日运动</th><th>黄纬</th><th>高度</th><th>方位</th><th>真实星座</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="two"><div><h3>行星之间的特殊夹角</h3><p>从地球看两颗行星的黄经差，接近 0°、60°、90°、120° 或 180° 时列出。容许度依次为 8°、5°、7°、7°、8°。</p><ul id="asps"></ul></div>
+<div><h3>前后各一年的顺行与逆行</h3><p>曲线是所选行星的黄经，橙色段在往回走。下面的橙色条是各行星的逆行期，黄线是当前时刻。</p><div id="mark"><svg id="curve" viewBox="0 0 400 130" preserveAspectRatio="none" role="img" aria-label="所选行星黄经随时间变化"></svg><div id="retro"></div></div><div id="ax"><span id="ax0"></span><span id="ax1"></span></div><p id="ct"></p></div></div></section>
+<footer><p><b>隐私：</b>日期、时间和地点只在你的设备上计算，不会发送给任何人。城市查询也在本机完成。</p><p><b>星座的两种说法：</b>星盘上的星座是从春分点起把黄道等分成十二段，与夜空里的真实星座因岁差错开约 24°，所以两个名字常常不同。</p><p><b>数据来源：</b>行星由 astronomy-engine 计算；小行星由 NASA/JPL 小天体数据库的轨道根数与 DE421 星历数值积分得到；恒星与星座连线来自 d3-celestial；城市来自 GeoNames（CC BY 4.0）。覆盖 1930 至 2050 年，星空图画到 5 等星，未计大气折射。NASA/JPL 与本应用没有合作或背书关系。</p></footer>
+<style>
+dialog{border:0;padding:0;margin:auto;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border-radius:16px;background:#f3ecdc;color:#0b2a31}dialog::backdrop{background:rgba(4,18,24,.72)}
+dialog form{display:grid;gap:14px;padding:24px 20px 20px}dialog h2{font-size:28px}dialog p{font-size:15px;color:#3c5a60}dialog input{background:#fff;color:#0b2a31;border-color:#9db3b0;color-scheme:light}dialog label{display:grid;gap:4px;font-size:14px;font-weight:700}dialog .d{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+#res{display:grid;margin-top:-8px}#res:empty{display:none}#res button{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#fff;color:#0b2a31;border-color:#d5cdb9;border-radius:0;text-align:left}#res span{font-size:13px;color:#3c5a60;text-align:right}
+summary{cursor:pointer;font-size:14px;min-height:32px}#own .d{grid-template-columns:1fr 1fr 1fr;margin-top:6px}dialog .c{display:flex;align-items:center;gap:10px;font-weight:400;font-size:15px}dialog .c input{width:20px;height:20px;min-height:0;accent-color:#d5492a}#hint{color:#b2350f;font-weight:700}#hint:empty{display:none}
+dialog .main{min-height:50px;font-size:17px}#two-b{display:flex;gap:10px}#two-b button{flex:1;background:none;color:#0b2a31;border-color:#9db3b0}
+</style>
+<dialog id="ask" aria-labelledby="at"><form method="dialog"><h2 id="at">你想看哪一刻？</h2><p>填出生时间，或任何一个想记住的时刻。时间越准，地平线和宫位越准。</p>
+<div class="d"><label>日期<input id="day" type="date" min="1930-01-01" max="2050-12-31"></label><label>当地时间<input id="clock" type="time"></label></div>
+<label>地点<input id="q" type="search" autocomplete="off" placeholder="输入城市，如 合肥、Weimar"></label><div id="res"></div>
+<details id="own"><summary>城市不在列表里？直接填经纬度</summary><div class="d"><label>纬度<input id="lat" inputmode="text" placeholder="50.98"></label><label>经度<input id="lon" inputmode="text" placeholder="11.33"></label><label>UTC 时差<input id="off" inputmode="text" placeholder="1"></label></div></details>
+<label class="c"><input id="keep" type="checkbox">在这台设备上记住，下次直接打开</label><p id="hint" role="alert"></p>
+<button id="go" class="main">看那一刻的天空</button><div id="two-b"><button id="back" type="button">先看此刻</button><button id="wipe" type="button">清除记录</button></div>
+<p>所有计算在你的设备上完成，不上传任何信息。</p></form></dialog>
+<script src="lib/three.min.js"></script>
+<script src="lib/astronomy.min.js"></script>
+<script src="astro.js"></script>
+<script src="myths.js"></script>
+<script src="app.js"></script>
+</body></html>
