@@ -28,15 +28,15 @@ function offset(ms) { // 该地此刻与 UTC 的差（毫秒），含历史夏�
 const toLocal = ms => new Date(ms + offset(ms)).toISOString().slice(0, 16);
 function fromLocal(s) { const w = Date.parse(s + 'Z'); let u = w - offset(w); return w - offset(u); }
 
-/* ---------- 三种坐标映射（可连续混合） ---------- */
-const W = { disc: 0, sphere: 0, torus: 0 }, RT = 6.1, V = new T.Vector3();
-let turn = 0; // 平面星盘的整体转角
+/* ---------- 坐标映射：天球 → 平面星盘 → 环面 ----------
+   flat：0 = 行星都在倾斜的黄道圈上，1 = 平放并按层排开
+   open：把圆心撑开成一个大圈；twist：每根短杆绕大圈转过自己的宫位角的比例 */
+const RT = 6.1, V = new T.Vector3(), QT = new T.Quaternion(), QS = new T.Quaternion(), Q1 = new T.Quaternion();
+let turn = 0, M = 0, flat = 1, open = 0, twist = 0, tour = null, tFrom = 0, tMix = 1;
+const cl = x => Math.max(0, Math.min(1, x)), sm = x => { x = cl(x); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
 function at(L, h, u, out = new T.Vector3()) { // L 黄经°，h 宫位角°，u 层 0..1
-  const a = L * D; let x = 0, y = 0, z = 0;
-  if (W.disc > 0) { const r = 1.2 + u * 7, b = a + turn * D; x += W.disc * r * Math.cos(b); z -= W.disc * r * Math.sin(b); }
-  if (W.sphere > 0) { const th = h / 2 * D, r = u * 8.2; x += W.sphere * r * Math.sin(th) * Math.cos(a); z -= W.sphere * r * Math.sin(th) * Math.sin(a); y += W.sphere * r * Math.cos(th); }
-  if (W.torus > 0) { const th = h * D, r = u * 3.9, q = RT + r * Math.cos(th); x += W.torus * q * Math.cos(a); z -= W.torus * q * Math.sin(a); y += W.torus * r * Math.sin(th); }
-  return out.set(x, y, z);
+  const a = (L + turn) * D, th = twist * h * D, len = u * mix(7, 3.9, open); let q = mix(1.2, RT, open) + len * Math.cos(th); if (flat < 1) q = mix(9.2, q, flat);
+  out.set(q * Math.cos(a), len * Math.sin(th), -q * Math.sin(a)); return flat < 1 ? out.applyQuaternion(QT) : out;
 }
 
 /* ---------- 场景 ---------- */
@@ -77,10 +77,17 @@ const CN = 6; for (const p of PL) { p.cell = new T.Mesh(new T.PlaneGeometry(1, 1
 const aspLines = dyn(300, new T.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), T.LineSegments); aspLines.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(900), 3));
 // 所选行星前后一段时间的轨迹：里侧是过去，外侧是将来
 const TN = 160, trail = dyn((TN + 1) * 2, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false }), T.Mesh); trail.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array((TN + 1) * 6), 3)); { const ix = []; for (let k = 0; k < TN; k++) ix.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); trail.geometry.setIndex(ix); }
+// 引导动画用：短杆、剪口、转角弧、大圈、地平面、天球上的星
+const RN = 24, rungs = dyn((RN + 1) * 2, new T.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), T.LineSegments); rungs.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array((RN + 1) * 6), 3));
+const seam = dyn(8, new T.MeshBasicMaterial({ color: FIRE, transparent: true, side: T.DoubleSide, depthWrite: false }), T.Mesh); seam.geometry.setIndex([0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6]);
+const arc = dyn(41, lineMat('#ffffff', 1)), core = dyn(97, lineMat('#f3ecdc', .9));
+const dome = new T.Group(); scene.add(dome); { const g = new T.Mesh(new T.CircleGeometry(13, 72), new T.MeshBasicMaterial({ color: '#2f7a72', transparent: true, side: T.DoubleSide, depthWrite: false })); g.rotation.x = Math.PI / 2; dome.add(g); dome.userData.g = g; const e = new T.LineLoop(new T.BufferGeometry().setFromPoints(Array.from({ length: 96 }, (_, i) => new T.Vector3(13 * Math.cos(i / 96 * TAU), 0, 13 * Math.sin(i / 96 * TAU)))), lineMat('#f3ecdc', 1)); dome.add(e); dome.userData.e = e; }
+let domeStars = [];
+const DOT = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 15, 0, TAU); x.fill(); return new T.CanvasTexture(c); })();
 const UP = new T.Vector3(0, 1, 0), BGC = new T.Color('#0e333c'), HOT = new T.Color(FIRE), PALE = new T.Color('#f3ecdc'), TC = new T.Color();
 
 const lab = (cls, text, color) => { const e = document.createElement('span'); e.className = cls; e.textContent = text; if (color) e.style.color = color; labels.append(e); return e; };
-const LS = SIGNS.map((s, i) => lab('s', s[0], EL[i % 4])), LH = HOUSES.map((_, i) => lab('h', i + 1 + '宫')), LP = PL.map(p => lab('p', p.name, p.color)), LX = [lab('x', '上升'), lab('x', '中天'), lab('x', '地球')];
+const LS = SIGNS.map((s, i) => lab('s', s[0], EL[i % 4])), LH = HOUSES.map((_, i) => lab('h', i + 1 + '宫')), LP = PL.map(p => lab('p', p.name, p.color)), LX = [lab('x', '上升'), lab('x', '中天'), lab('x', '地球'), lab('x', '')], LD = ['东', '西', '北', '南'].map(t => lab('x', t));
 let VW = 1, VH = 1;
 function label(e, v, op, dx = 0, dy = 0) {
   V.copy(v).project(cam);
@@ -91,14 +98,14 @@ function label(e, v, op, dx = 0, dy = 0) {
 }
 
 /* ---------- 相机 ---------- */
-const VIEW = { disc: [0, 1.08, 35], sphere: [.5, .3, 31], torus: [.35, .72, 34], sky: [0, 0, 0] }, SK = { z: 1, x: 0, y: 0, hit: [] };
+const VIEW = { disc: [0, 1.08, 35], torus: [.35, .72, 34], sky: [0, 0, 0] }, SK = { z: 1, x: 0, y: 0, hit: [] };
 let C = { yaw: 0, pitch: 1, dist: 31 }, G = null;
 // 三维视图里把所选行星转到侧前方，这样宫位小圈能看成一个圆
-const face = v => { if (v === 'disc') return Math.round(C.yaw / TAU) * TAU; const y = (cur().L + (v === 'torus' ? 148 : 125)) * D; return y + Math.round((C.yaw - y) / TAU) * TAU; };
-function view(v, jump) { S.v = v; const sky = v === 'sky'; if (!sky) { G = { yaw: face(v), pitch: VIEW[v][1], dist: VIEW[v][2] }; if (jump) { Object.assign(C, G); G = null; for (const k in W) W[k] = +(k === v); } }
-  else { G = null; SK.z = 1; SK.x = SK.y = 0; if (W.disc + W.sphere + W.torus < .5) W.torus = 1; }
+const face = v => { if (v === 'disc') return Math.round(C.yaw / TAU) * TAU; const y = (cur().L + 148) * D; return y + Math.round((C.yaw - y) / TAU) * TAU; };
+function view(v, jump) { S.v = v; const sky = v === 'sky'; if (!sky) { G = { yaw: face(v), pitch: VIEW[v][1], dist: VIEW[v][2] }; if (jump) { Object.assign(C, G); G = null; M = +(v === 'torus'); tMix = 1; } else { tFrom = turn; tMix = 0; } }
+  else { G = null; SK.z = 1; SK.x = SK.y = 0; }
   $('sky').hidden = $('under').hidden = !sky; labels.hidden = sky; if (R) R.domElement.style.visibility = sky ? 'hidden' : '';
-  document.body.dataset.v = v; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $('cap').textContent = CAPS[v]; save(); }
+  document.body.dataset.v = v; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $('cap').textContent = CAPS[v]; $('how').textContent = sky ? '星空怎么变成星盘' : '星盘怎么变成环面'; save(); }
 const zoom = k => { if (S.v === 'sky') { SK.z = Math.max(1, Math.min(6, SK.z / k)); if (SK.z === 1) SK.x = SK.y = 0; return; } G = null; C.dist = Math.max(12, Math.min(60, C.dist * k)); };
 const pts = new Map(); let moved = 0, pinch = 0;
 stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; stage.setPointerCapture(e.pointerId); });
@@ -111,7 +118,7 @@ stage.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDe
 function pick(e) { const b = stage.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, bd = 34;
   if (S.v === 'sky') { for (const [id, a, c] of SK.hit) { const d = Math.hypot(a - x, c - y); if (d < bd) { bd = d; best = id; } } if (best) select(best); return; }
   for (const p of PL) if (p.k > .5) { V.copy(p.mesh.position).project(cam); const d = Math.hypot((V.x + 1) / 2 * VW - x, (1 - V.y) / 2 * VH - y); if (d < bd) { bd = d; best = p; } } if (best) select(best.id); }
-function select(id) { S.sel = id; mySign = null; myKey = ''; setTimeout(drawMotion); save(); panel(true); if (S.v === 'torus') G = { yaw: face(S.v), pitch: C.pitch, dist: C.dist }; }
+function select(id) { S.sel = id; mySign = null; myKey = ''; setTimeout(drawMotion); save(); panel(true); if (S.v === 'torus' && !tour) G = { yaw: face(S.v), pitch: C.pitch, dist: C.dist }; }
 
 /* ---------- 天文状态 ---------- */
 let H = null, ready = false, anchor = 0;
@@ -250,53 +257,102 @@ function drawSky() {
   const cap = `${S.under ? '脚下那半边天，隔着地球看' : '躺在地上仰望：圆心是头顶，圆周是地平线，北在上、东在左'}。${!S.under && sunAlt > -6 ? '此时天还亮，肉眼看不到这些星。' : ''}彩色带是黄道十二等分，连线是真实星座。${low.length ? (S.under ? '在地平线上：' : '在地平线下：') + low.join('、') + '。' : ''}`; if ($('cap').textContent !== cap) $('cap').textContent = cap;
 }
 const ease = (a, b, k) => Math.abs(a - b) < 1e-4 ? b : a + (b - a) * k;
-function draw(k) {
-  if (S.v === 'sky') return drawSky();
-  for (const m in W) W[m] = ease(W[m], +(m === S.v), k); const tot = W.disc + W.sphere + W.torus; for (const m in W) W[m] /= tot;
-  if (G) { for (const x in G) C[x] = ease(C[x], G[x], k); if (C.yaw === G.yaw && C.pitch === G.pitch && C.dist === G.dist) G = null; }
+const F = { star: 0, sign: 1, house: 1, shell: 0 }; let padB = 0;
+function draw(k, dt) {
+  if (S.v === 'sky' && !tour) return drawSky();
+  const go1 = (x, y, rate) => slow ? y : Math.abs(y - x) <= rate * dt ? y : x + Math.sign(y - x) * rate * dt, st = tour && STEPS[tour.i];
+  M = go1(M, tour ? tour.m : +(S.v === 'torus'), tour ? .2 : .75); flat = go1(flat, st ? st.flat : 1, .5); open = sm(M / .4); twist = sm((M - .4) / .6);
+  if (tour) for (const x in F) F[x] = ease(F[x], st.f[x] || 0, k); else { F.star = 0; F.sign = F.house = 1 - cl(M / .3); F.shell = cl((M - .75) * 4); }
+  if (G) { for (const x in G) C[x] = ease(C[x], G[x], tour ? k * .5 : k); if (C.yaw === G.yaw && C.pitch === G.pitch && C.dist === G.dist) G = null; }
   let n = 0; for (const p of PL) { p.k = ease(p.k, +shown(p), k); n += p.k; } let c = 0; for (const p of PL) { c += p.k; p.u = (c + .4) / (n + .4); }
-  const fit = Math.max(1, 1.12 / cam.aspect), q = Math.cos(C.pitch), dist = C.dist * fit; cam.position.set(Math.sin(C.yaw) * q, Math.sin(C.pitch), Math.cos(C.yaw) * q).multiplyScalar(dist); cam.lookAt(0, S.v === 'disc' ? -.4 : 0, 0); cam.updateMatrixWorld();
-  turn = S.fix ? 180 - H.asc : 0;
-  const o3 = 1 - W.disc, p = cur(), sg = Math.floor(p.L / 30), hs = Math.floor(p.h / 30), U = 1.04, v = new T.Vector3();
+  const pad = tour ? $('tour').offsetHeight : 0; if (Math.abs(padB - pad) > .5) { padB = slow ? pad : ease(padB, pad, k); cam.setViewOffset(VW, VH, 0, Math.max(26, padB / 2), VW, VH); }
+  const free = VH - padB, fit = Math.max(1, 1.12 / (VW / free)) * VH / free, q = Math.cos(C.pitch), dist = C.dist * fit; cam.position.set(Math.sin(C.yaw) * q, Math.sin(C.pitch), Math.cos(C.yaw) * q).multiplyScalar(dist); cam.lookAt(0, M < .5 && flat === 1 ? -.4 : 0, 0); cam.updateMatrixWorld();
+  tMix = slow ? 1 : ease(tMix, 1, k); turn = tFrom + (Sky.mod((tour ? tour.turn0 : S.v === 'disc' && S.fix ? 180 - H.asc : 0) - tFrom + 180) - 180) * tMix;
+  if (flat < 1) QT.copy(QS).slerp(Q1, sm(flat)); else QT.identity();
+  const o3 = F.shell, p = cur(), sg = Math.floor(p.L / 30), hs = Math.floor(p.h / 30), U = 1.04, v = new T.Vector3(), rib = cl(M * 3);
   // 外壳与网格
   shell.forEach((m, s) => { m.visible = o3 > .02; if (!m.visible) return; m.material.opacity = o3 * (s === sg ? .3 : .07) * (S.grid ? .45 : 1); const a = m.geometry.attributes.position, w = NL / 12; for (let j = 0; j <= NH; j++) for (let i = 0; i <= w; i++) { at(s * 30 + i / w * 30, j / NH * 360, U, v); a.setXYZ(j * (w + 1) + i, v.x, v.y, v.z); } a.needsUpdate = true; });
   gridL.forEach((l, s) => { l.visible = o3 > .02; l.material.opacity = .5 * o3; for (let j = 0; j <= NH; j++) put(l, j, at(s * 30, j / NH * 360, U, v)); done(l); });
   gridH.forEach((l, s) => { l.visible = o3 > .02; l.material.opacity = (s === hs || s === (hs + 1) % 12 ? .75 : .2) * o3; l.material.color.set(s === hs || s === (hs + 1) % 12 ? FIRE : '#f3ecdc'); for (let i = 0; i <= 144; i++) put(l, i, at(i * 2.5, s * 30, U, v)); done(l); });
   // 带子从上升点起、到上升点止，避免跨过断口
   const hOf = i => i === 0 ? 0 : i === NB ? 360 : Sky.houseAngle(bL(i), H.cusps), start = H.cusps[0], bL = i => start + i / NB * 360;
-  const rp = ribbon.geometry.attributes.position, rc = ribbon.geometry.attributes.color, col = new T.Color(); ribbon.material.opacity = .06 + .24 * o3;
+  const rp = ribbon.geometry.attributes.position, rc = ribbon.geometry.attributes.color, col = new T.Color(); ribbon.material.opacity = (.06 + .24 * rib) * flat;
   for (let i = 0; i <= NB; i++) { const L = bL(i), h = hOf(i); col.set(EL[Math.floor(Sky.mod(L) / 30) % 4]); for (let j = 0; j < 2; j++) { at(L, h, j ? U : 0, v); const x = j * (NB + 1) + i; rp.setXYZ(x, v.x, v.y, v.z); rc.setXYZ(x, col.r, col.g, col.b); if (j) put(ribEdge, i, v); } }
-  rp.needsUpdate = rc.needsUpdate = true; done(ribEdge); ribEdge.material.opacity = .3 + .5 * o3;
+  rp.needsUpdate = rc.needsUpdate = true; done(ribEdge); ribEdge.material.opacity = .3 + .5 * rib;
   orbit.forEach((l, x) => { const q = PL[x]; l.visible = q.k > .02; if (!l.visible) return; l.material.opacity = q.k * (q === p ? .95 : .28); for (let i = 0; i <= NB; i++) put(l, i, at(bL(i), hOf(i), q.u, v)); done(l); });
   selL.material.opacity = selH.material.opacity = o3; selL.visible = selH.visible = o3 > .02;
   for (let j = 0; j <= 96; j++) put(selL, j, at(p.L, j * 3.75, p.u, v)); done(selL); for (let i = 0; i <= 144; i++) put(selH, i, at(i * 2.5, p.h, p.u, v)); done(selH);
-  put(spoke, 0, at(p.L, p.h, 0, v)); put(spoke, 1, at(p.L, p.h, W.disc > .5 ? 1.18 : U, v)); done(spoke);
+  put(spoke, 0, at(p.L, p.h, 0, v)); put(spoke, 1, at(p.L, p.h, !tour && M < .5 ? 1.18 : U, v)); done(spoke);
   // 平面星盘
-  const d = W.disc, y0 = 0; ring.visible = d > .02; cuspLines.visible = axis.visible = d > .02;
+  const d = F.sign, dH = F.house * (1 - cl(open * 4)), RS = 1 + .14 * open; ring.visible = d > .02; cuspLines.visible = dH > .02; axis.visible = d > .02 && open < .25; ring.quaternion.copy(QT); ring.scale.setScalar(RS);
   signSec.forEach((g, i) => { g.rotation.y = (i * 30 + turn) * D; g.userData.m.material.opacity = d * (i === sg ? .95 : .4); });
-  const P = (L, r, out = v) => { const a = (L + turn) * D; return out.set(r * Math.cos(a), y0, -r * Math.sin(a)); };
-  houseSec.forEach((m, i) => { m.visible = d > .02; if (!m.visible) return; m.material.color.set(i === hs ? FIRE : '#f3ecdc'); m.material.opacity = d * (i === hs ? .85 : i % 2 ? .1 : .2); const w = Sky.mod(H.cusps[(i + 1) % 12] - H.cusps[i]); for (let k = 0; k <= HN; k++) { const L = H.cusps[i] + w * k / HN; put(m, k * 2, P(L, 8.45)); put(m, k * 2 + 1, P(L, 9.4)); } done(m); });
-  H.cusps.forEach((L, i) => { put(cuspLines, i * 2, P(L, 1.2)); put(cuspLines, i * 2 + 1, P(L, 9.4)); }); done(cuspLines); cuspLines.material.opacity = .3 * d;
-  put(axis, 0, P(H.asc, 1.2)); put(axis, 1, P(H.asc, 11.4)); put(axis, 2, P(H.mc, 1.2)); put(axis, 3, P(H.mc, 11.4)); done(axis); axis.material.opacity = d;
-  earth.material.opacity = 1 - W.torus; earth.visible = W.torus < .97;
+  const P = (L, r, out = v) => { const a = (L + turn) * D; if (r > 8) r *= RS; return out.set(r * Math.cos(a), 0, -r * Math.sin(a)).applyQuaternion(QT); };
+  houseSec.forEach((m, i) => { m.visible = dH > .02; if (!m.visible) return; m.material.color.set(i === hs ? FIRE : '#f3ecdc'); m.material.opacity = dH * (i === hs ? .85 : i % 2 ? .1 : .2); const w = Sky.mod(H.cusps[(i + 1) % 12] - H.cusps[i]); for (let k = 0; k <= HN; k++) { const L = H.cusps[i] + w * k / HN; put(m, k * 2, P(L, 8.45)); put(m, k * 2 + 1, P(L, 9.4)); } done(m); });
+  H.cusps.forEach((L, i) => { put(cuspLines, i * 2, P(L, 1.2)); put(cuspLines, i * 2 + 1, P(L, 9.4)); }); done(cuspLines); cuspLines.material.opacity = .3 * dH;
+  put(axis, 0, P(H.asc, 1.2)); put(axis, 1, P(H.asc, 11.4)); put(axis, 2, P(H.mc, 1.2)); put(axis, 3, P(H.mc, dH > .3 ? 11.4 : 1.2)); done(axis); axis.material.opacity = d * (1 - cl(open * 4));
+  const eo = 1 - cl(open * 2); earth.material.opacity = eo; earth.visible = eo > .03;
+  // 短杆与剪口：从上升点开始，每 15° 一根
+  const ro = tour ? cl(open * 3) * (tour.i > 5 ? .3 : 1) : .7 * Math.sin(Math.PI * M); rungs.visible = seam.visible = ro > .02;
+  if (rungs.visible) { const ca = rungs.geometry.attributes.color; rungs.material.opacity = ro; seam.material.opacity = ro; for (let i = 0; i <= RN; i++) { const j = i / RN * NB, L = bL(j), h = hOf(j); TC.set(EL[Math.floor(Sky.mod(L) / 30) % 4]); for (const e of [0, 1]) { put(rungs, i * 2 + e, at(L, h, e * U, v)); ca.setXYZ(i * 2 + e, TC.r, TC.g, TC.b); } } done(rungs); ca.needsUpdate = true;
+    [[0, 0], [2.2, 0], [357.8, 360], [360, 360]].forEach(([dl, h], i) => { for (const e of [0, 1]) put(seam, i * 2 + e, at(start + dl, h, e * U, v)); }); done(seam); }
+  core.visible = !!tour && open > .02; if (core.visible) { core.material.opacity = open * .9; for (let i = 0; i <= 96; i++) put(core, i, at(i * 3.75, 0, 0, v)); done(core); }
+  arc.visible = !!tour && tour.i < 6 && twist > .01; if (arc.visible) { for (let i = 0; i <= 40; i++) put(arc, i, at(p.L, p.h * i / 40, .8, v)); done(arc); }
+  dome.visible = F.star > .02; if (dome.visible) { dome.userData.g.material.opacity = .34 * F.star; dome.userData.e.material.opacity = .9 * F.star; for (const m of domeStars) m.material.opacity = m.userData.op * F.star; }
   for (const q of PL) { at(q.L ?? 0, q.h, q.u, q.mesh.position); q.mesh.scale.setScalar(Math.max(.001, q.k * (q === p ? 1.5 : 1))); q.mesh.visible = q.k > .02; }
   // 可能性格子
   dots.visible = S.grid && o3 > .02; dots.material.opacity = o3 * .8;
   if (dots.visible) { let i = 0; const ca = dots.geometry.attributes.color; for (const q of PL) { if (q.k < .3) continue; for (let s = 0; s < 12; s++) { TC.set(EL[s % 4]).lerp(BGC, q === p ? 0 : .55); for (let h = 0; h < 12; h++) { put(dots, i, at(s * 30 + 15, h * 30 + 15, q.u, v)); ca.setXYZ(i++, TC.r, TC.g, TC.b); } } } dots.geometry.setDrawRange(0, i); done(dots); ca.needsUpdate = true; }
   for (const q of PL) { q.cell.visible = S.grid && o3 > .02 && q.k > .3; if (q.cell.visible) { q.cell.material.opacity = o3 * q.k * (q === p ? .85 : .5); const s0 = Math.floor(q.L / 30) * 30, h0 = Math.floor(q.h / 30) * 30; for (let j = 0; j <= CN; j++) for (let i = 0; i <= CN; i++) put(q.cell, j * (CN + 1) + i, at(s0 + 30 * i / CN, h0 + 30 * j / CN, q.u, v)); done(q.cell); }
-    q.arrow.visible = q.k > .5; if (q.arrow.visible) { const e = q.rx ? -.5 : .5, L2 = q.L + e; at(L2, q.h + e, q.u, v).sub(q.mesh.position).normalize(); q.arrow.quaternion.setFromUnitVectors(UP, v); q.arrow.position.copy(q.mesh.position).addScaledVector(v, q === p ? .78 : .55); q.arrow.material.color.copy(q.rx ? HOT : PALE); } }
+    q.arrow.visible = q.k > .5 && !tour; if (q.arrow.visible) { const e = q.rx ? -.5 : .5, L2 = q.L + e; at(L2, q.h + e, q.u, v).sub(q.mesh.position).normalize(); q.arrow.quaternion.setFromUnitVectors(UP, v); q.arrow.position.copy(q.mesh.position).addScaledVector(v, q === p ? .78 : .55); q.arrow.material.color.copy(q.rx ? HOT : PALE); } }
   // 相位线：平面星盘画全部，三维视图只画所选行星的
-  { let i = 0; const ca = aspLines.geometry.attributes.color; if (S.asp) for (const x of AS) { const own = x.a === p || x.b === p; if (!own && W.disc < .5) continue; TC.set(x.k[3]).lerp(BGC, own ? 0 : .55); for (const q of [x.a, x.b]) { put(aspLines, i, q.mesh.position); ca.setXYZ(i++, TC.r, TC.g, TC.b); } } aspLines.geometry.setDrawRange(0, i); done(aspLines); ca.needsUpdate = true; }
-  const a = SR.at && Math.abs(NOW - SR.at) < 366 * 864e5 && SR.d[p.id]; trail.visible = !!(S.trail && a);
+  { let i = 0; const ca = aspLines.geometry.attributes.color; if (S.asp && !tour) for (const x of AS) { const own = x.a === p || x.b === p; if (!own && M > .5) continue; TC.set(x.k[3]).lerp(BGC, own ? 0 : .55); for (const q of [x.a, x.b]) { put(aspLines, i, q.mesh.position); ca.setXYZ(i++, TC.r, TC.g, TC.b); } } aspLines.geometry.setDrawRange(0, i); done(aspLines); ca.needsUpdate = true; }
+  const a = SR.at && Math.abs(NOW - SR.at) < 366 * 864e5 && SR.d[p.id]; trail.visible = !!(S.trail && a && !tour);
   if (trail.visible) { const w = SPAN[p.id] || 170, ca = trail.geometry.attributes.color; let pv = lonAt(a, -w - 1); trail.material.opacity = .95; for (let i = 0; i <= TN; i++) { const dt = (i / TN * 2 - 1) * w, L = lonAt(a, dt), h = Sky.houseAngle(L, H.cusps); TC.copy(L < pv ? HOT : PALE); pv = L; for (let j = 0; j < 2; j++) { put(trail, i * 2 + j, at(L, h, p.u + dt / w * .18 + (j ? .012 : -.012), v)); ca.setXYZ(i * 2 + j, TC.r, TC.g, TC.b); } } done(trail); ca.needsUpdate = true; }
   if (R) R.render(scene, cam);
   // 文字
-  const w2 = d > .5, a3 = Math.abs(2 * d - 1);
-  LS.forEach((e, i) => { e.classList.toggle('on', i === sg); e.style.color = w2 && i === sg ? '#071e24' : EL[i % 4]; e.style.textShadow = w2 && i === sg ? 'none' : ''; label(e, w2 ? P(i * 30 + 15, 10.25) : at(i * 30 + 15, W.sphere > .5 ? 180 : 0, W.sphere > .5 ? 1.16 : 1.36, v), a3); });
-  LH.forEach((e, i) => { e.classList.toggle('on', i === hs); e.textContent = w2 && !(i === hs) ? i + 1 : i + 1 + '宫'; e.style.color = w2 && i === hs ? '#071e24' : ''; e.style.textShadow = w2 && i === hs ? 'none' : ''; label(e, w2 ? P(H.cusps[i] + Sky.mod(H.cusps[(i + 1) % 12] - H.cusps[i]) / 2, 8.92) : at(p.L, i * 30 + 15, W.sphere > .5 ? 1.12 : 1.2, v), a3); });
+  const w2 = tour ? tour.i < 6 : M < .15, a3 = tour ? (w2 ? d : o3) : w2 ? d : o3, onc = w2 && d > .5;
+  LS.forEach((e, i) => { const o = i === sg; e.classList.toggle('on', o); e.style.color = onc && o ? '#071e24' : EL[i % 4]; e.style.textShadow = onc && o ? 'none' : ''; label(e, w2 ? P(i * 30 + 15, 10.25) : at(i * 30 + 15, 0, 1.36, v), a3); });
+  const tip = tour && open > .1 && tour.i < 6, hr = !tip && dH > .02;
+  LH.forEach((e, i) => { const o = i === hs, mid = H.cusps[i] + Sky.mod(H.cusps[(i + 1) % 12] - H.cusps[i]) / 2; e.classList.toggle('on', o); e.textContent = hr && !o ? i + 1 : i + 1 + '宫'; e.style.color = hr && o ? '#071e24' : ''; e.style.textShadow = hr && o ? 'none' : ''; label(e, hr ? P(mid, 8.92) : tip ? at(mid, i * 30 + 15, 1.18, v) : at(p.L, i * 30 + 15, 1.2, v), hr ? dH : tip ? cl(open * 2) : o3); });
   LP.forEach((e, i) => { const q = PL[i]; e.classList.toggle('on', q === p); const nm = q.name + (q.rx ? ' 逆' : ''); if (e.textContent !== nm) e.textContent = nm; label(e, q.mesh.position, q.k, q === p ? 16 : 11); });
-  label(LX[0], P(H.asc, 12), d); label(LX[1], P(H.mc, 12), d); label(LX[2], v.set(0, 0, 0), earth.visible ? 1 - W.torus : 0, 0, 18);
+  const cut = tour && open > .1; LX[0].textContent = cut ? '上升点（剪口）' : '上升'; label(LX[0], cut ? at(start, 0, 1.3, v) : P(H.asc, 12), cut ? (tour.i < 6 ? 1 : 0) : d); label(LX[1], P(H.mc, 12), dH); label(LX[2], v.set(0, 0, 0), earth.visible ? eo : 0, 0, 18);
+  if (arc.visible) LX[3].textContent = `${Math.round(p.h * twist)}°`; label(LX[3], at(p.L, p.h / 2, 1, v), arc.visible ? 1 : 0);
+  [[-14, 0], [14, 0], [0, 14], [0, -14]].forEach(([x, z], i) => label(LD[i], v.set(x, 0, z), F.star));
 }
+
+/* ---------- 引导动画：星空 → 星盘 → 环面 ---------- */
+const STEPS = [
+  { t: '抬头看', x: '圆盘是地平线，你站在正中间。行星不是到处乱跑，它们都挤在天上的同一条路附近。', flat: 0, m: 0, f: { star: 1 }, c: [.25, .3, 43] },
+  { t: '这条路叫黄道', x: '把它平均分成十二段，就是十二星座。它从东边地平线升起的那一点，叫上升点。', flat: 0, m: 0, f: { star: 1, sign: 1 }, c: [.25, .3, 43] },
+  { t: '把黄道放平', x: '斜着的黄道放平，行星再按顺序一层层排开，就成了星盘。圈的远近只是分层，不是真实距离。', flat: 1, m: 0, f: { sign: 1 }, c: [0, 1.08, 36] },
+  { t: '从上升点分出十二宫', x: '以上升点为起点，再分十二份，就是十二宫。每颗行星现在有两个身份：在哪个星座，在哪一宫。', flat: 1, m: 0, f: { sign: 1, house: 1 }, c: [0, 1.08, 36] },
+  { t: '把圆心撑开', x: '圆心撑成一个大圈，原来指向圆心的线，变成立在大圈上的一根根短杆。这时还是平的，信息和星盘完全一样。', flat: 1, m: .4, f: { sign: 1 }, c: [-.35, .8, 38], sl: 1 },
+  { t: '短杆各转一个宫位角', x: '从上升点剪开。第一宫开头不转，第四宫转 90°，第七宫转 180°，走完十二宫刚好转 360°，剪口又合上了。', flat: 1, m: 1, f: { sign: 1 }, c: [-.55, .72, 36], sl: 1 },
+  { t: '这就是环面里的那条带子', x: '时间在走，上升点在变，带子也跟着转。一天下来，它大约扫过整个环面一次。一张星盘，就是其中一刻的带子。', flat: 1, m: 1, f: { shell: 1 }, c: [-.45, .7, 36], flow: 1 }];
+function buildDome() { // 把黄道和恒星摆到那一刻的真实朝向：东在左，南在远处
+  const A = Astronomy, { lat, lon } = place(), t = A.MakeTime(new Date(NOW)), ob = new A.Observer(lat, lon, 0), eh = A.Rotation_EQJ_HOR(t, ob), E = A.CombineRotation(A.Rotation_ECT_EQJ(t), eh).rot, sc = (v, k = 1) => new T.Vector3(v[1] * k, v[2] * k, v[0] * k);
+  const X = sc(mul(E, unit(-tour.turn0, 0))), Y = sc(mul(E, [0, 0, 1])), Z = sc(mul(E, unit(90 - tour.turn0, 0)), -1); QS.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z));
+  for (const m of domeStars) { dome.remove(m); m.geometry.dispose(); m.material.dispose(); } domeStars = []; if (!STARS) return;
+  const add = (o, op) => { o.userData.op = op; o.material.transparent = true; o.material.depthWrite = false; dome.add(o); domeStars.push(o); }, dp = Math.min(devicePixelRatio, 2);
+  for (const [lo, hi, z, op] of [[-2, 2, 4.4, 1], [2, 3.5, 2.6, .8], [3.5, 5.1, 1.5, .4]]) add(new T.Points(new T.BufferGeometry().setFromPoints(STARS.s.filter(s => s.m >= lo && s.m < hi).map(s => sc(mul(eh.rot, s.v), 13))), new T.PointsMaterial({ color: '#fffaf0', size: z * dp, sizeAttenuation: false, map: DOT })), op);
+  for (const c of STARS.c) if (c.z >= 0) { const g = []; for (const l of c.l) for (let i = 1; i < l.length; i++) g.push(sc(mul(eh.rot, l[i - 1]), 13), sc(mul(eh.rot, l[i]), 13)); add(new T.LineSegments(new T.BufferGeometry().setFromPoints(g), new T.LineBasicMaterial({ color: EL[c.z % 4] })), .75); }
+}
+function step(i) {
+  const s = STEPS[i], was = tour.i; if (was === 6 && i !== 6) { S.t = tour.t; compute(); panel(true); }
+  tour.i = i; tour.m = s.m; G = { yaw: s.c[0], pitch: s.c[1], dist: s.c[2] };
+  $('tt').textContent = s.t; $('tx').textContent = s.x; $('tn').textContent = `${i + 1} / ${STEPS.length}`; $('tsl').hidden = !s.sl; $('tp').disabled = i === 0; $('tg').textContent = i === 6 ? '完成' : '下一步'; slide();
+}
+function slide() { if (!tour) return; const p = cur(); if (document.activeElement !== $('tr') || !tour.drag) $('tr').value = Math.round(M * 100); $('to').textContent = `${p.name}在第${NUM[Math.floor(p.h / 30)]}宫，宫位角 ${Math.round(p.h)}°，它的短杆已转 ${Math.round(p.h * twist)}°`; }
+function startTour(i) {
+  play(false); tour = { i, m: 0, t: S.t, v: S.v, turn0: 180 - H.asc, drag: false }; tFrom = turn; tMix = S.v === 'sky' || S.v === 'torus' ? 1 : 0; if (tMix) tFrom = tour.turn0;
+  M = 0; flat = STEPS[i].flat; buildDome(); $('sky').hidden = $('under').hidden = true; labels.hidden = false; if (R) R.domElement.style.visibility = '';
+  document.body.classList.add('touring'); $('tour').hidden = false; for (const x in F) F[x] = i > 3 && (x === 'sign' || x === 'house') ? 1 : 0; Object.assign(C, { yaw: STEPS[Math.min(i, 3)].c[0], pitch: STEPS[Math.min(i, 3)].c[1], dist: STEPS[Math.min(i, 3)].c[2] }); step(i); if (matchMedia('(max-width:860px)').matches) scrollTo({ top: 0 });
+}
+function endTour() { const v = tour.i === 6 ? 'torus' : tour.v; S.t = tour.t; tour = null; flat = 1; $('tour').hidden = true; document.body.classList.remove('touring'); compute(); panel(true); go(v); }
+$('how').onclick = () => startTour(S.v === 'sky' ? 0 : 4);
+$('tp').onclick = () => step(tour.i - 1); $('tg').onclick = () => tour.i === 6 ? endTour() : step(tour.i + 1); $('tq').onclick = endTour;
+$('tr').oninput = e => { tour.drag = true; tour.m = M = e.target.value / 100; slide(); }; $('tr').onchange = () => { tour.drag = false; };
+addEventListener('keydown', e => { if (!tour || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight' && tour.i < 6) step(tour.i + 1); if (e.key === 'ArrowLeft' && tour.i) step(tour.i - 1); if (e.key === 'Escape') endTour(); });
 
 /* ---------- 出生信息表单 ---------- */
 let CT = null, choice = null; const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\s'’.-]/g, '').replace(/ß/g, 'ss');
@@ -317,7 +373,7 @@ $('go').onclick = e => { e.preventDefault(); const bad = t => { $('hint').textCo
   S.t = t; S.keep = $('keep').checked; S.set = true; first = false; $('ask').close(); again(); };
 $('back').onclick = () => { first = false; $('ask').close(); };
 $('wipe').onclick = () => { S.set = false; first = true; S.t = Date.now(); S.place = { n: '柏林', lat: 52.524, lon: 13.411, z: 'Europe/Berlin' }; save(); $('ask').close(); again(); openForm(); $('hint').textContent = '已从这台设备上清除。'; };
-$('sum').onclick = openForm;
+$('sum').onclick = () => { if (tour) endTour(); openForm(); };
 
 /* ---------- 控件 ---------- */
 const LO = Date.UTC(1930, 0, 1), HI = Date.UTC(2050, 11, 31); let first = !S.set, born = S.t;
@@ -335,21 +391,22 @@ const under = () => { $('under').textContent = S.under ? '看地平线上' : '�
 document.addEventListener('click', e => { const b = e.target.closest('#rows [data-p],#retro [data-p],#steps [data-p],#mps [data-p]'); if (b) return select(b.dataset.p); const c = e.target.closest('#mss [data-s]'); if (c) { mySign = +c.dataset.s; myth(); } });
 $('zin').onclick = () => zoom(.85); $('zout').onclick = () => zoom(1.18);
 $('copy').onclick = async () => { const vis = PL.filter(q => O[q.id]), txt = [['天体', '黄经', '黄纬', '宫位', '每日运动', '赤经J2000', '赤纬J2000', '高度', '方位', '距离AU'], ...vis.map(q => { const x = O[q.id]; return [q.name, q.L.toFixed(4), x.b.toFixed(4), Math.floor(q.h / 30) + 1, q.v.toFixed(4), x.ra.toFixed(4), x.de.toFixed(4), x.alt.toFixed(2), x.az.toFixed(2), x.r.toFixed(5)]; })].map(r => r.join('\t')).join('\n'); try { await navigator.clipboard.writeText(txt); $('copy').textContent = '已复制'; } catch (e) { $('copy').textContent = '浏览器不允许复制'; } setTimeout(() => { $('copy').textContent = '复制数据表'; }, 1800); };
-const go = v => { if (v === 'data' || v === 'main') return $(v === 'data' ? 'more' : 'order').scrollIntoView({ behavior: slow ? 'auto' : 'smooth' }); if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v); view(v, slow); if (matchMedia('(max-width:860px)').matches) $('top').scrollIntoView({ behavior: slow ? 'auto' : 'smooth' }); };
+const go = v => { if (tour) { tour.i = 0; tour.v = v; return endTour(); } if (v === 'data' || v === 'main') return $(v === 'data' ? 'more' : 'order').scrollIntoView({ behavior: slow ? 'auto' : 'smooth' }); if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v); view(v, slow); if (matchMedia('(max-width:860px)').matches) $('top').scrollIntoView({ behavior: slow ? 'auto' : 'smooth' }); };
 // 手机上滚到哪一段，底部就亮哪一个
 const where = new IntersectionObserver(es => { if (!matchMedia('(max-width:860px)').matches) return; for (const e of es) if (e.isIntersecting) { const v = e.target.id === 'order' || e.target.id === 'myth' ? 'main' : e.target.id === 'more' ? 'data' : S.v; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); } }, { rootMargin: '-45% 0px -50% 0px' });
 document.querySelectorAll('main,#order,#myth,#more').forEach(e => where.observe(e));
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
 
 /* ---------- 启动 ---------- */
-const size = () => { VW = stage.clientWidth; VH = stage.clientHeight; cam.aspect = VW / VH; cam.setViewOffset(VW, VH, 0, 26, VW, VH); if (R) R.setSize(VW, VH); };
+const size = () => { VW = stage.clientWidth; VH = stage.clientHeight; cam.aspect = VW / VH; padB = 0; cam.setViewOffset(VW, VH, 0, 26, VW, VH); if (R) R.setSize(VW, VH); };
 const sizeWatch = new ResizeObserver(size); sizeWatch.observe(stage);
 let last = 0, on = true; const seen = new IntersectionObserver(x => { on = x[0].isIntersecting; last = 0; }); seen.observe(stage);
 function frame(n) {
-  requestAnimationFrame(frame); if (!on && !S.play) return;
+  requestAnimationFrame(frame); if (!on && !S.play && !tour) return;
   const dt = last ? Math.min(.1, (n - last) / 1000) : 0; last = n;
   if (S.play) { S.t += dt * S.speed * 864e5; if (S.t > HI) { S.t = HI; play(false); } compute(); panel(); }
-  draw(slow ? 1 : 1 - Math.exp(-dt * 5));
+  if (tour && STEPS[tour.i].flow && !slow) { if (M === 1) S.t = Math.min(HI, S.t + dt * 3 * 36e5); compute(); panel(); }
+  draw(slow ? 1 : 1 - Math.exp(-dt * 5), dt); if (tour && STEPS[tour.i].sl) slide();
 }
 { const h = location.hash.slice(1); if (['sky', 'disc', 'torus'].includes(h)) S.v = h; if (!VIEW[S.v]) S.v = 'sky'; if (!(S.t >= LO && S.t <= HI)) S.t = Date.now(); }
 anchor = S.t; size(); compute(); sync(); under(); view(S.v, true); panel(true); $('wait').remove(); requestAnimationFrame(frame);
