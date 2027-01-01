@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>那一刻的星空</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="输入日期、时间和地点，看那一刻头顶的真实星空。所有计算都在你的设备上完成。">
@@ -54,6 +54,15 @@ aside{background:var(--bg);padding:20px calc(20px + var(--r)) 20px 20px;display:
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 12px;font-size:14px}.chips [aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink);font-weight:700}
 </style>
 <section id="order"><div class="hd"><div><h2>先看什么，后看什么</h2><p>一套传统的读图顺序，只说明位置和关系，不解释性格，也不推算运势。</p></div><label>守护星体系<select id="rule"><option value="modern">现代（含天王、海王、冥王）</option><option value="classic">传统（七颗星）</option></select></label></div><ol id="steps"></ol></section>
+<style>
+#houses{background:var(--lift);padding:clamp(28px,4vw,56px) calc(max(16px,4vw) + var(--r)) clamp(28px,4vw,56px) calc(max(16px,4vw) + var(--l))}#houses>*{max-width:1200px;margin-inline:auto}#houses h2{font-size:clamp(26px,3.6vw,38px)}#houses>p{color:var(--dim);font-size:15px;margin-top:6px}
+#hp{list-style:none;padding:0;margin:24px auto 0}#hp li{display:grid;grid-template-columns:8em minmax(0,1fr) minmax(0,1fr);gap:0 20px;border-top:1px solid var(--line);padding:10px 0}#hp b{color:var(--dim);font-weight:400;font-size:15px;padding-top:12px}#hp div{padding:8px 12px;border-radius:10px}#hp .on{background:var(--bg)}#hp h3{font-size:19px}#hp h3 span{display:inline-block;min-width:1.5em;color:var(--hot);font-family:inherit}#hp p{font-size:15px;color:var(--dim)}#hp .in{color:var(--ink);display:flex;flex-wrap:wrap;gap:2px 14px}#hp .in:empty{display:none}#hp .pl em{color:#ffd257}
+.sg{display:flex;flex-wrap:wrap;gap:10px;margin:20px auto 0!important}#vid{margin-top:14px!important}#vid video{width:100%;max-width:760px;display:block;border-radius:10px;background:var(--deep)}
+@media(max-width:600px){#hp li{grid-template-columns:1fr 1fr;gap:0 6px}#hp b{grid-column:1/-1;padding:2px 12px 0}#hp div{padding:6px 12px}#hp h3{font-size:17px}}
+</style>
+<section id="houses"><h2>十二宫各管什么</h2><p>相对的两宫正好是一组：第一宫对第七宫，第二宫对第八宫。第一到第六宫在地平线下，第七到第十二宫在地平线上。</p><ol id="hp"></ol>
+<p>这是今天占星里常见的分工，是一种传统约定，不是科学结论。第八宫传统上主管死亡，现在多扩展为共有的财产和人生的重大转变。</p>
+<div class="sg"><button id="s-tour" type="button">看动画：宫位是怎么来的</button><button id="s-vid" type="button">看视频：黄道和黄经</button></div><div id="vid" hidden><video id="mv" src="ecliptic.mp4" poster="ecliptic.jpg" controls playsinline muted preload="none"></video></div></section>
 <section id="myth"><h2>名字背后的神话</h2><div class="g"><div><article id="mp"></article><div class="chips" id="mps"></div></div><div><article id="ms"></article><div class="chips" id="mss"></div></div></div></section>
 <style>
 #more{background:var(--lift);padding:clamp(28px,4vw,52px) calc(max(16px,4vw) + var(--r)) clamp(28px,4vw,52px) calc(max(16px,4vw) + var(--l))}#more>*{max-width:1200px;margin-inline:auto}#more h2{font-size:clamp(24px,3.4vw,34px)}#more h3{font-size:21px;margin-bottom:4px}#more p{color:var(--dim);font-size:15px}

@@ -160,13 +160,13 @@ function panel(force) {
   const date = new Date(NOW), vis = PL.filter(shown), p = cur(); O = look(date); const w = O[p.id]; if (!w) return;
   $('sum').innerHTML = `<b>${toLocal(S.t).replace('T', ' ')}</b><span>${esc(S.place.n)}，${zone()}</span>`;
   const s = Math.floor(p.L / 30), h = Math.floor(p.h / 30);
-  $('pick').innerHTML = `<h2>${p.full}${p.rx ? '<mark>逆行</mark>' : ''}</h2><dl><dt>星盘位置</dt><dd>${SIGNS[s][1]} ${deg(p.L)}，第${NUM[h]}宫</dd><dt>真实星座</dt><dd>${esc(w.con)}${w.con.endsWith('座') ? '' : '座'}</dd><dt>天上方位</dt><dd>${w.alt < 0 ? '地平线下' : DIR[Math.round(w.az / 45) % 8] + '方天空'}，高度 ${sgn(w.alt)}°，方位 ${w.az.toFixed(1)}°</dd><dt>视运动</dt><dd>每天 ${sgn(p.v, 2)}°</dd><dt>离地球</dt><dd>${p.id === 'Moon' ? Math.round(w.r * 149597870.7).toLocaleString('zh-CN') + ' 公里' : w.r.toFixed(3) + ' 天文单位'}</dd><dt>环面坐标</dt><dd>φ ${p.L.toFixed(1)}°，θ ${p.h.toFixed(1)}°，第 ${vis.indexOf(p) + 1} 层</dd></dl>`;
+  $('pick').innerHTML = `<h2>${p.full}${p.rx ? '<mark>逆行</mark>' : ''}</h2><dl><dt>星盘位置</dt><dd>${SIGNS[s][1]} ${deg(p.L)}，第${NUM[h]}宫（${HT[h][0]}）</dd><dt>真实星座</dt><dd>${esc(w.con)}${w.con.endsWith('座') ? '' : '座'}</dd><dt>天上方位</dt><dd>${w.alt < 0 ? '地平线下' : DIR[Math.round(w.az / 45) % 8] + '方天空'}，高度 ${sgn(w.alt)}°，方位 ${w.az.toFixed(1)}°</dd><dt>视运动</dt><dd>每天 ${sgn(p.v, 2)}°</dd><dt>离地球</dt><dd>${p.id === 'Moon' ? Math.round(w.r * 149597870.7).toLocaleString('zh-CN') + ' 公里' : w.r.toFixed(3) + ' 天文单位'}</dd><dt>环面坐标</dt><dd>φ ${p.L.toFixed(1)}°，θ ${p.h.toFixed(1)}°，第 ${vis.indexOf(p) + 1} 层</dd></dl>`;
   const k = Math.floor(NOW / 6e5) + JSON.stringify(S.place); if (k !== dayKey && (!S.play || force)) { dayKey = k; dayFacts = facts(date, O); }
   $('facts').innerHTML = dayFacts.map(f => `<div><span>${f[0]}</span><b>${f[1]}</b><span>${f[2]}</span></div>`).join('');
   $('axes').textContent = `上升点 ${SIGNS[Math.floor(H.asc / 30)][1]} ${deg(H.asc)}，中天 ${SIGNS[Math.floor(H.mc / 30)][1]} ${deg(H.mc)}${H.used !== S.sys ? '。这个纬度已自动改用等宫制' : ''}`;
   if (!document.activeElement?.closest?.('#rows') || force) $('rows').innerHTML = vis.map(q => { const x = O[q.id]; return x ? `<tr data-p="${q.id}"${q === p ? ' class="on"' : ''}><th><button data-p="${q.id}"><em style="color:${q.color}">${q.g}</em>${q.name}</button></th><td>${SIGNS[Math.floor(q.L / 30)][1]} ${deg(q.L)}</td><td>${Math.floor(q.h / 30) + 1}</td><td${q.rx ? ' class="rx"' : ''}>${sgn(q.v, 2)}°</td><td>${sgn(x.b)}°</td><td>${sgn(x.alt)}°</td><td>${x.az.toFixed(1)}°</td><td>${esc(x.con)}</td></tr>` : ''; }).join('');
   $('asps').innerHTML = AS.map(x => `<li${x.a === p || x.b === p ? ' class="on"' : ''}><i style="background:${x.k[3]}"></i><span>${x.a.full} 与 ${x.b.full}</span><b>${x.k[2]} ${x.k[0]}°</b><em>差 ${x.o.toFixed(1)}°，${x.near ? '趋近' : '远离'}</em></li>`).join('') || '<li>此刻没有落在容许度内的夹角</li>';
-  order(vis); myth(); motion();
+  order(vis); houseList(vis); myth(); motion();
 }
 
 /* ---------- 主次：只讲结构，不作解读 ---------- */
@@ -323,6 +323,15 @@ function draw(k, dt) {
   [[-14, 0], [14, 0], [0, 14], [0, -14]].forEach(([x, z], i) => label(LD[i], v.set(x, 0, z), F.star));
 }
 
+/* ---------- 十二宫各管什么 ---------- */
+const HT = [['自己', '身体、外表、给人的第一印象'], ['自己的资源', '收入、财产、看重的东西'], ['身边的交流', '说话、写作、学习、手足邻里、短途出行'], ['家', '父母、家庭、住处、根基'], ['创作与快乐', '恋爱、孩子、爱好、玩乐'], ['日常', '工作、习惯、健康、为人做事'], ['一对一的关系', '伴侣、合作者、公开的对手'], ['共有与失去', '遗产、借贷、共同财产、死亡、重大转变'], ['远方', '高等学问、信仰、出国、长途旅行'], ['社会位置', '事业、名声、责任'], ['群体', '朋友、社团、共同的愿望'], ['隐退', '独处、休息、潜意识、看不见的困扰']];
+const PAIR = ['我和你', '我的和共有的', '身边和远方', '家和社会', '个人和群体', '日常和隐退']; let hoKey = '';
+function houseList(vis) { const key = vis.map(p => p.id + ho(p)).join() + S.sel; if (key === hoKey) return; hoKey = key;
+  const side = i => `<div class="${ho(cur()) === i ? 'on' : ''}"><h3><span>${i + 1}</span>${HT[i][0]}</h3><p>${HT[i][1]}</p><p class="in">${vis.filter(p => ho(p) === i).map(tag).join('') || ''}</p></div>`;
+  $('hp').innerHTML = PAIR.map((t, i) => `<li><b>${t}</b>${side(i)}${side(i + 6)}</li>`).join(''); }
+$('s-tour').onclick = () => startTour(3);
+$('s-vid').onclick = () => { const v = $('vid'); v.hidden = !v.hidden; if (v.hidden) $('mv').pause(); else { v.scrollIntoView({ block: 'nearest' }); $('mv').play().catch(() => {}); } };
+
 /* ---------- 引导动画：星空 → 星盘 → 环面 ---------- */
 const STEPS = [
   { t: '抬头看', x: '圆盘是地平线，你站在正中间。行星不是到处乱跑，它们都挤在天上的同一条路附近。', flat: 0, m: 0, f: { star: 1 }, c: [.25, .3, 43] },
@@ -391,13 +400,13 @@ $('rule').onchange = e => { S.rule = e.target.value; panel(true); save(); };
 $('sys').onchange = e => { S.sys = e.target.value; compute(); panel(true); save(); };
 for (const k of TG) $(k).onchange = e => { S[k] = e.target.checked; compute(); panel(true); save(); };
 const under = () => { $('under').textContent = S.under ? '看地平线上' : '看地平线下'; }; $('under').onclick = () => { S.under = !S.under; under(); save(); };
-document.addEventListener('click', e => { const b = e.target.closest('#rows [data-p],#retro [data-p],#steps [data-p],#mps [data-p]'); if (b) return select(b.dataset.p); const c = e.target.closest('#mss [data-s]'); if (c) { mySign = +c.dataset.s; myth(); } });
+document.addEventListener('click', e => { const b = e.target.closest('#rows [data-p],#retro [data-p],#steps [data-p],#hp [data-p],#mps [data-p]'); if (b) return select(b.dataset.p); const c = e.target.closest('#mss [data-s]'); if (c) { mySign = +c.dataset.s; myth(); } });
 $('zin').onclick = () => zoom(.85); $('zout').onclick = () => zoom(1.18);
 $('copy').onclick = async () => { const vis = PL.filter(q => O[q.id]), txt = [['天体', '黄经', '黄纬', '宫位', '每日运动', '赤经J2000', '赤纬J2000', '高度', '方位', '距离AU'], ...vis.map(q => { const x = O[q.id]; return [q.full, q.L.toFixed(4), x.b.toFixed(4), Math.floor(q.h / 30) + 1, q.v.toFixed(4), x.ra.toFixed(4), x.de.toFixed(4), x.alt.toFixed(2), x.az.toFixed(2), x.r.toFixed(5)]; })].map(r => r.join('\t')).join('\n'); try { await navigator.clipboard.writeText(txt); $('copy').textContent = '已复制'; } catch (e) { $('copy').textContent = '浏览器不允许复制'; } setTimeout(() => { $('copy').textContent = '复制数据表'; }, 1800); };
 const go = v => { if (tour) { tour.i = 0; tour.v = v; return endTour(); } if (v === 'data' || v === 'main') return $(v === 'data' ? 'more' : 'order').scrollIntoView({ behavior: slow ? 'auto' : 'smooth' }); if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v); view(v, slow); if (matchMedia('(max-width:860px)').matches) $('top').scrollIntoView({ behavior: slow ? 'auto' : 'smooth' }); };
 // 手机上滚到哪一段，底部就亮哪一个
-const where = new IntersectionObserver(es => { if (!matchMedia('(max-width:860px)').matches) return; for (const e of es) if (e.isIntersecting) { const v = e.target.id === 'order' || e.target.id === 'myth' ? 'main' : e.target.id === 'more' ? 'data' : S.v; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); } }, { rootMargin: '-45% 0px -50% 0px' });
-document.querySelectorAll('main,#order,#myth,#more').forEach(e => where.observe(e));
+const where = new IntersectionObserver(es => { if (!matchMedia('(max-width:860px)').matches) return; for (const e of es) if (e.isIntersecting) { const v = e.target.id === 'order' || e.target.id === 'houses' || e.target.id === 'myth' ? 'main' : e.target.id === 'more' ? 'data' : S.v; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); } }, { rootMargin: '-45% 0px -50% 0px' });
+document.querySelectorAll('main,#order,#houses,#myth,#more').forEach(e => where.observe(e));
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
 
 /* ---------- 启动 ---------- */
