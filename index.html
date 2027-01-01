@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://that-sky.goatcounter.com/count; media-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>那一刻的星空</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="输入日期、时间和地点，看那一刻头顶的真实星空。所有计算都在你的设备上完成。">
@@ -72,13 +72,13 @@ table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:ta
 #asps{list-style:none;margin:14px 0 0;padding:0;max-height:440px;overflow:auto}#asps li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);font-size:15px}#asps li.on{background:var(--bg)}#asps em{grid-column:2/4;font-style:normal;font-size:14px;color:var(--dim)}
 #mark{position:relative;margin-top:14px;--x:.5}#mark::after{content:"";position:absolute;top:0;bottom:0;left:calc(92px + (100% - 92px)*var(--x));border-left:2px solid #ffd257;pointer-events:none}#curve{display:block;width:calc(100% - 92px);height:130px;margin-left:92px;background:var(--bg)}
 #retro button{display:grid;grid-template-columns:92px minmax(0,1fr);width:100%;padding:0;min-height:36px;align-items:center;border:0;background:none;text-align:left;font-size:14px}#retro button[aria-pressed=true] span{color:#ffd257;font-weight:700}#retro u{position:relative;height:14px;background:var(--bg);display:block}#retro s{position:absolute;top:0;bottom:0;background:var(--hot)}#ax{display:flex;justify-content:space-between;margin-left:92px;font-size:13px;color:var(--dim)}
-footer{padding:28px calc(max(16px,4vw) + var(--r)) 36px calc(max(16px,4vw) + var(--l));font-size:14px;color:var(--dim)}footer>*{max-width:1200px;margin:0 auto 10px}footer b{color:var(--ink)}
+footer{padding:28px calc(max(16px,4vw) + var(--r)) 36px calc(max(16px,4vw) + var(--l));font-size:14px;color:var(--dim)}footer>*{max-width:1200px;margin:0 auto 10px}footer b{color:var(--ink)}footer a{color:var(--ink)}
 </style>
 <section id="more"><div class="hd"><div><h2>全部位置数据</h2><p id="axes"></p></div><button id="copy">复制数据表</button></div>
 <div class="scroll"><table><thead><tr><th>天体</th><th>黄经</th><th>宫</th><th>每日运动</th><th>黄纬</th><th>高度</th><th>方位</th><th>真实星座</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="two"><div><h3>行星之间的特殊夹角</h3><p>从地球看两颗行星的黄经差，接近 0°、60°、90°、120° 或 180° 时列出。容许度依次为 8°、5°、7°、7°、8°。</p><ul id="asps"></ul></div>
 <div><h3>前后各一年的顺行与逆行</h3><p>曲线是所选行星的黄经，橙色段在往回走。下面的橙色条是各行星的逆行期，黄线是当前时刻。</p><div id="mark"><svg id="curve" viewBox="0 0 400 130" preserveAspectRatio="none" role="img" aria-label="所选行星黄经随时间变化"></svg><div id="retro"></div></div><div id="ax"><span id="ax0"></span><span id="ax1"></span></div><p id="ct"></p></div></div></section>
-<footer><p><b>隐私：</b>日期、时间和地点只在你的设备上计算，不会发送给任何人。城市查询也在本机完成。</p><p><b>星座的两种说法：</b>星盘上的星座是从春分点起把黄道等分成十二段，与夜空里的真实星座因岁差错开约 24°，所以两个名字常常不同。</p><p><b>数据来源：</b>行星由 astronomy-engine 计算；小行星由 NASA/JPL 小天体数据库的轨道根数与 DE421 星历数值积分得到；恒星与星座连线来自 d3-celestial；城市来自 GeoNames（CC BY 4.0）。覆盖 1930 至 2050 年，星空图画到 5 等星，未计大气折射。NASA/JPL 与本应用没有合作或背书关系。</p></footer>
+<footer><p><b>隐私：</b>你填的日期、时间和地点只在你的设备上计算，不会发送给任何人，城市查询也在本机完成。为了知道有多少人来访，打开网站时会通过 <a href="https://www.goatcounter.com/privacy" target="_blank" rel="noopener noreferrer">GoatCounter</a> 记一次访问，保存的是来源网站、浏览器、系统、语言、屏幕大小和大致地区，不保存 IP 地址，不用 cookie，也不含你填的任何内容。</p><p><b>星座的两种说法：</b>星盘上的星座是从春分点起把黄道等分成十二段，与夜空里的真实星座因岁差错开约 24°，所以两个名字常常不同。</p><p><b>数据来源：</b>行星由 astronomy-engine 计算；小行星由 NASA/JPL 小天体数据库的轨道根数与 DE421 星历数值积分得到；恒星与星座连线来自 d3-celestial；城市来自 GeoNames（CC BY 4.0）。覆盖 1930 至 2050 年，星空图画到 5 等星，未计大气折射。NASA/JPL 与本应用没有合作或背书关系。</p><p>© 2027 那一刻的星空。文字、视频和页面设计保留所有权利；所用开源软件和数据仍按各自的许可。</p></footer>
 <style>
 dialog{border:0;padding:0;margin:auto;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border-radius:16px;background:#f3ecdc;color:#0b2a31}dialog::backdrop{background:rgba(4,18,24,.72)}
 dialog form{display:grid;gap:14px;padding:24px 20px 20px}dialog h2{font-size:28px}dialog p{font-size:15px;color:#3c5a60}dialog input{background:#fff;color:#0b2a31;border-color:#9db3b0;color-scheme:light}dialog label{display:grid;gap:4px;font-size:14px;font-weight:700}dialog .d{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
@@ -92,7 +92,7 @@ dialog .main{min-height:50px;font-size:17px}#two-b{display:flex;gap:10px}#two-b 
 <details id="own"><summary>城市不在列表里？直接填经纬度</summary><div class="d"><label>纬度<input id="lat" inputmode="text" placeholder="50.98"></label><label>经度<input id="lon" inputmode="text" placeholder="11.33"></label><label>UTC 时差<input id="off" inputmode="text" placeholder="1"></label></div></details>
 <label class="c"><input id="keep" type="checkbox">在这台设备上记住，下次直接打开</label><p id="hint" role="alert"></p>
 <button id="go" class="main">看那一刻的天空</button><div id="two-b"><button id="back" type="button">先看此刻</button><button id="wipe" type="button">清除记录</button></div>
-<p>所有计算在你的设备上完成，不上传任何信息。</p></form></dialog>
+<p>所有计算在你的设备上完成，你填的出生信息不会上传。</p></form></dialog>
 <script src="lib/three.min.js"></script>
 <script src="lib/astronomy.min.js"></script>
 <script src="astro.js"></script>

@@ -13,7 +13,7 @@ const slow = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 状态 ---------- */
 let S = { v: 'sky', t: Date.now(), place: { n: '柏林', lat: 52.524, lon: 13.411, z: 'Europe/Berlin' }, sys: 'placidus', ast: false, asp: true, grid: true, trail: true, under: false, rule: 'modern', fix: true, sel: 'Moon', speed: '0.0416667', play: false, keep: true, set: false };
-// 只写进这台设备的浏览器存储；全程没有任何上传代码
+// 只写进这台设备的浏览器存储；出生信息没有任何上传代码
 const KEY = 'that-sky-1';
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}'), { play: false }); } catch (e) {}
 const save = () => { try { S.keep && S.set ? localStorage.setItem(KEY, JSON.stringify(S)) : localStorage.removeItem(KEY); } catch (e) {} };
@@ -425,6 +425,11 @@ anchor = S.t; size(); compute(); sync(); under(); view(S.v, true); panel(true); 
 if (first) openForm();
 fetch('sky.json').then(r => r.json()).then(j => { STARS = { zh: Object.fromEntries(j.filter(x => x[0] === 'c').map(x => [x[7], x[1].replace(/座$/, '')])), s: j.filter(x => x[0] === 's').map(x => ({ v: unit(x[1], x[2]), m: x[3], b: x[4], n: x[5] })), c: j.filter(x => x[0] === 'c').map(x => ({ n: x[1], z: x[2], r: x[3], v: unit(x[4], x[5]), l: x[6].map(l => l.map(p => unit(...p))) })) }; panel(true); }).catch(() => {});
 fetch('asteroids.json').then(r => r.json()).then(t => { Sky.load(t); ready = true; compute(); panel(true); }).catch(() => { $('ast').disabled = true; });
+// 访问统计：只在正式网站上，每次打开记一次；只发来源网站和屏幕大小，绝不带用户填写的内容
+if (location.hostname === 'wanchang97.github.io' && navigator.onLine !== false && !navigator.globalPrivacyControl && !navigator.webdriver) {
+  let from = ''; try { const h = document.referrer && new URL(document.referrer).host; if (h && h !== location.host) from = h; } catch (e) {}
+  new Image().src = 'https://that-sky.goatcounter.com/count?' + new URLSearchParams({ p: '/that-sky/', t: '那一刻的星空', r: from, s: [screen.width, screen.height, devicePixelRatio || 1].join(), rnd: Math.random().toString(36).slice(2, 8) });
+}
 // 离线可用：只在自己的网站上注册
 if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) {
   const had = !!navigator.serviceWorker.controller; let once = false;
