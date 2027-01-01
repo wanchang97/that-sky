@@ -164,7 +164,7 @@ function panel(force) {
   const k = Math.floor(NOW / 6e5) + JSON.stringify(S.place); if (k !== dayKey && (!S.play || force)) { dayKey = k; dayFacts = facts(date, O); }
   $('facts').innerHTML = dayFacts.map(f => `<div><span>${f[0]}</span><b>${f[1]}</b><span>${f[2]}</span></div>`).join('');
   $('axes').textContent = `上升点 ${SIGNS[Math.floor(H.asc / 30)][1]} ${deg(H.asc)}，中天 ${SIGNS[Math.floor(H.mc / 30)][1]} ${deg(H.mc)}${H.used !== S.sys ? '。这个纬度已自动改用等宫制' : ''}`;
-  if (!document.activeElement?.closest?.('#rows') || force) $('rows').innerHTML = vis.map(q => { const x = O[q.id]; return x ? `<tr data-p="${q.id}"${q === p ? ' class="on"' : ''}><th><button data-p="${q.id}"><i style="background:${q.color}"></i>${q.full}</button></th><td>${SIGNS[Math.floor(q.L / 30)][1]} ${deg(q.L)}</td><td>${Math.floor(q.h / 30) + 1}</td><td${q.rx ? ' class="rx"' : ''}>${sgn(q.v, 2)}°</td><td>${sgn(x.b)}°</td><td>${sgn(x.alt)}°</td><td>${x.az.toFixed(1)}°</td><td>${esc(x.con)}</td></tr>` : ''; }).join('');
+  if (!document.activeElement?.closest?.('#rows') || force) $('rows').innerHTML = vis.map(q => { const x = O[q.id]; return x ? `<tr data-p="${q.id}"${q === p ? ' class="on"' : ''}><th><button data-p="${q.id}"><em style="color:${q.color}">${q.g}</em>${q.name}</button></th><td>${SIGNS[Math.floor(q.L / 30)][1]} ${deg(q.L)}</td><td>${Math.floor(q.h / 30) + 1}</td><td${q.rx ? ' class="rx"' : ''}>${sgn(q.v, 2)}°</td><td>${sgn(x.b)}°</td><td>${sgn(x.alt)}°</td><td>${x.az.toFixed(1)}°</td><td>${esc(x.con)}</td></tr>` : ''; }).join('');
   $('asps').innerHTML = AS.map(x => `<li${x.a === p || x.b === p ? ' class="on"' : ''}><i style="background:${x.k[3]}"></i><span>${x.a.full} 与 ${x.b.full}</span><b>${x.k[2]} ${x.k[0]}°</b><em>差 ${x.o.toFixed(1)}°，${x.near ? '趋近' : '远离'}</em></li>`).join('') || '<li>此刻没有落在容许度内的夹角</li>';
   order(vis); myth(); motion();
 }
@@ -172,23 +172,23 @@ function panel(force) {
 /* ---------- 主次：只讲结构，不作解读 ---------- */
 const RULE = { modern: ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Pluto', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'], classic: ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'] };
 const get = id => PL.find(p => p.id === id), so = p => Math.floor(p.L / 30), ho = p => Math.floor(p.h / 30), ruler = s => get(RULE[S.rule][s]);
-const tag = p => `<button class="pl" data-p="${p.id}"><i style="background:${p.color}"></i>${p.full}</button>`, at2 = p => `${SIGNS[so(p)][1]} ${deg(p.L)}，第${NUM[ho(p)]}宫${p.rx ? '，逆行' : ''}`;
+const tag = p => `<button class="pl" data-p="${p.id}"><em>${p.g}</em>${p.name}</button>`, at2 = p => `${SIGNS[so(p)][0]} ${deg(p.L)}，第${NUM[ho(p)]}宫${p.rx ? '，逆行' : ''}`;
 let ordKey = '';
 function order(vis) {
   const sun = get('Sun'), moon = get('Moon'), as = Math.floor(H.asc / 30), lord = ruler(as), key = [S.rule, S.sys, S.ast, Math.floor(NOW / 6e4), JSON.stringify(S.place)].join(); if (key === ordKey) return; ordKey = key;
-  const row = (a, b) => `<div class="ln"><span>${a}</span><b>${b}</b></div>`, rul = (n, p) => { const q = p === sun ? ruler(so(sun)) : ruler(so(moon)); return row(`${n}在${SIGNS[so(p)][1]}，守护星是`, `${tag(q)} ${q === p ? '就在自己守护的星座' : at2(q)}`); };
+  const row = (a, b) => `<div class="ln"><span>${a}</span><b>${b}</b></div>`, rul = (n, p) => { const q = p === sun ? ruler(so(sun)) : ruler(so(moon)); return row(`${n}在${SIGNS[so(p)][0]}，守护星是`, `${tag(q)} ${q === p ? '就在自己守护的星座' : at2(q)}`); };
   // 靠近四轴
   const ax = [['上升', H.asc], ['下降', H.asc + 180], ['中天', H.mc], ['天底', H.mc + 180]], near = []; for (const p of vis) for (const [n, L] of ax) { const g = gap(p.L, L); if (g <= 8) near.push([g, p, n]); } near.sort((a, b) => a[0] - b[0]);
-  const main = vis.filter(p => !p.m), group = (f, name) => { const m = {}; main.forEach(p => (m[f(p)] ||= []).push(p)); return Object.entries(m).filter(x => x[1].length > 2).map(([k, v]) => row(`${name(+k)}聚集 ${v.length} 颗`, v.map(tag).join(' '))).join(''); };
+  const main = vis.filter(p => !p.m), group = (f, name) => { const m = {}; main.forEach(p => (m[f(p)] ||= []).push(p)); return Object.entries(m).filter(x => x[1].length > 2).map(([k, v]) => row(`${name(+k)}聚集 ${v.length} 颗`, v.map(tag).join('、'))).join(''); };
   // 守护链：一直追到终点或循环
   const chain = p => { const c = [p]; for (;;) { const n = ruler(so(c.at(-1))); if (n === c.at(-1)) return [c, `停在${n.name}，它在自己守护的星座`]; if (c.includes(n)) { const l = c.slice(c.indexOf(n)); return [c, l.length === 2 ? `${l[0].name}与${l[1].name}互相守护（互容）` : `${l.map(x => x.name).join('、')}形成循环`]; } c.push(n); } };
   const [c, end] = chain(sun), key3 = [sun, moon, lord], tight = AS.filter(x => key3.includes(x.a) || key3.includes(x.b)).slice(0, 4);
   $('steps').innerHTML = [
-    ['先看三个基点', '太阳约一个月换一个星座，月亮约两天半，上升点平均约两小时。变得越快，越能区分同一天的不同时刻。', row(tag(sun), at2(sun)) + row(tag(moon), at2(moon)) + row('上升点', `${SIGNS[as][1]} ${deg(H.asc)}`)],
-    ['再看它们的守护星', '每个星座对应一颗守护星。顺着它找到落在哪一宫，基点就和星盘的另一处连上了。上升星座的守护星又叫命主星。', row(`上升在${SIGNS[as][1]}，命主星是`, `${tag(lord)} ${at2(lord)}`) + rul('太阳', sun) + rul('月亮', moon)],
+    ['先看三个基点', '太阳约一个月换一个星座，月亮约两天半，上升点平均约两小时。变得越快，越能区分同一天的不同时刻。', row(tag(sun), at2(sun)) + row(tag(moon), at2(moon)) + row('上升点', `${SIGNS[as][0]} ${deg(H.asc)}`)],
+    ['再看它们的守护星', '每个星座对应一颗守护星。顺着它找到落在哪一宫，基点就和星盘的另一处连上了。上升星座的守护星又叫命主星。', row(`上升在${SIGNS[as][0]}，命主星是`, `${tag(lord)} ${at2(lord)}`) + rul('太阳', sun) + rul('月亮', moon)],
     ['找出位置突出的行星', '距离上升、下降、中天、天底四个轴点 8° 以内，或三颗以上聚在同一星座、同一宫。', (near.map(([g, p, n]) => row(`靠近${n}`, `${tag(p)} 差 ${g.toFixed(1)}°`)).join('') + group(so, k => SIGNS[k][0] + '座') + group(ho, k => `第${NUM[k]}宫`)) || row('这一刻', '没有特别突出的位置')],
-    ['看与主线相连的夹角', '只取涉及太阳、月亮和命主星的，误差越小越靠前。', tight.map(x => row(`${x.k[2]} ${x.k[0]}°，差 ${x.o.toFixed(1)}°`, `${tag(x.a)} ${tag(x.b)}`)).join('') || row('这一刻', '主线行星没有落在容许度内的夹角')],
-    ['顺着守护链走到底', '从太阳出发，一颗接一颗找守护星，看最后停在哪里。', `<div class="ch">${c.map(p => `${tag(p)}<span>在${SIGNS[so(p)][1]}</span>`).join('<em>→</em>')}</div>${row('终点', end)}`],
+    ['看与主线相连的夹角', '只取涉及太阳、月亮和命主星的，误差越小越靠前。', tight.map(x => row(`${tag(x.a)} ${x.k[2]} ${tag(x.b)}`, `${x.k[0]}°，差 ${x.o.toFixed(1)}°`)).join('') || row('这一刻', '主线行星没有落在容许度内的夹角')],
+    ['顺着守护链走到底', '从太阳出发，一颗接一颗找守护星，看最后停在哪里。', `<div class="ch">${c.map(p => `<span>${tag(p)} 在${SIGNS[so(p)][0]}</span>`).join('<em>→</em>')}</div>${row('终点', end)}`],
     ['最后看慢行星', '天王星约 7 年、海王星约 14 年、冥王星 12 到 31 年才换一个星座。同一代人星座相同，差别主要在宫位。', ['Uranus', 'Neptune', 'Pluto'].map(i => row(tag(get(i)), at2(get(i)))).join('')]
   ].map(([t, w, b], i) => `<li><h3>${t}</h3><p>${w}</p>${b}</li>`).join('');
 }
